@@ -2,6 +2,7 @@
 
 import { useState, FormEvent, ChangeEvent } from 'react'
 import { useRouter } from 'next/navigation'
+import Image from 'next/image'
 import { Loader2, Wand2, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { normalizeVin } from '@/lib/vin'
@@ -259,8 +260,7 @@ export default function NewListingForm() {
         <div className="flex flex-wrap gap-3">
           {photos.map((p) => (
             <div key={p} className="relative h-20 w-24 overflow-hidden rounded-sm border border-line">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p} alt="" className="h-full w-full object-cover" />
+              <Image src={p} alt="" fill sizes="96px" className="object-cover" />
               <button
                 type="button"
                 onClick={() => removePhoto(p)}

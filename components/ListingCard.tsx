@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import Image from 'next/image'
 import { Car } from 'lucide-react'
 import type { Listing } from '@/lib/db'
 import { centsToDisplay } from '@/lib/money'
@@ -14,8 +15,13 @@ export default function ListingCard({ listing, href }: { listing: Listing; href?
     >
       <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-raised">
         {photo ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={photo} alt={title} className="h-full w-full object-cover transition group-hover:scale-[1.02]" />
+          <Image
+            src={photo}
+            alt={title}
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            className="object-cover transition group-hover:scale-[1.02]"
+          />
         ) : (
           <Car className="h-10 w-10 text-muted" />
         )}

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Image from 'next/image'
 import { Car } from 'lucide-react'
 
 export default function PhotoGallery({ photos, title }: { photos: string[]; title: string }) {
@@ -8,10 +9,16 @@ export default function PhotoGallery({ photos, title }: { photos: string[]; titl
 
   return (
     <div className="overflow-hidden rounded-card border border-line bg-panel">
-      <div className="flex aspect-[4/3] items-center justify-center bg-raised">
+      <div className="relative flex aspect-[4/3] items-center justify-center bg-raised">
         {photos[active] ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={photos[active]} alt={title} className="h-full w-full object-cover" />
+          <Image
+            src={photos[active]}
+            alt={title}
+            fill
+            sizes="(min-width: 1024px) 500px, 100vw"
+            priority
+            className="object-cover"
+          />
         ) : (
           <Car className="h-14 w-14 text-muted" />
         )}
@@ -23,12 +30,11 @@ export default function PhotoGallery({ photos, title }: { photos: string[]; titl
               key={i}
               type="button"
               onClick={() => setActive(i)}
-              className={`h-16 w-20 shrink-0 overflow-hidden rounded-sm border transition ${
+              className={`relative h-16 w-20 shrink-0 overflow-hidden rounded-sm border transition ${
                 i === active ? 'border-amber' : 'border-transparent opacity-70 hover:opacity-100'
               }`}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p} alt="" className="h-full w-full object-cover" />
+              <Image src={p} alt="" fill sizes="80px" className="object-cover" />
             </button>
           ))}
         </div>

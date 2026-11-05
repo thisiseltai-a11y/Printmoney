@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import Image from 'next/image'
 import { notFound, redirect } from 'next/navigation'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
@@ -72,11 +73,10 @@ export default async function MessageThreadPage({
           <div className="flex items-center gap-3 border-b border-line p-4">
             <Link
               href={`/listings/${listing.id}`}
-              className="flex h-11 w-14 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-raised"
+              className="relative flex h-11 w-14 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-raised"
             >
               {listing.photos?.[0] ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={listing.photos[0]} alt="" className="h-full w-full object-cover" />
+                <Image src={listing.photos[0]} alt="" fill sizes="56px" className="object-cover" />
               ) : (
                 <Car className="h-5 w-5 text-muted" />
               )}

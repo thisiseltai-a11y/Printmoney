@@ -1,15 +1,17 @@
+import Image from 'next/image'
 import { CheckCircle2, ArrowRight } from 'lucide-react'
 
 // Purely decorative — illustrates the negotiation flow on the hero so the
 // product reads at a glance instead of needing the copy to carry it alone.
 // NOTE: example-bmw-3-series.png is a placeholder stock/press-style photo
 // for local preview only — swap for a properly licensed image (or remove
-// the <img> block below) before this goes out to real users.
+// the Image block below) before this goes out to real users.
 export default function OfferMockup() {
   return (
     <div className="card-lift relative w-full max-w-sm overflow-hidden rounded-card border border-line bg-panel shadow-xl shadow-black/10">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/example-bmw-3-series.png" alt="" className="h-40 w-full object-cover" />
+      <div className="relative h-40 w-full">
+        <Image src="/example-bmw-3-series.png" alt="" fill sizes="384px" className="object-cover" />
+      </div>
       <div className="p-6">
         <div className="mb-5 flex items-center justify-between">
           <div>

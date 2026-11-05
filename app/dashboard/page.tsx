@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import Image from 'next/image'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 import OfferActions from '@/components/OfferActions'
@@ -112,10 +113,9 @@ export default async function DashboardPage() {
                     href={`/messages/${thread.listing_id}/${thread.buyer_id}`}
                     className="card-lift flex items-center gap-3 rounded-card border border-line bg-panel p-4 hover:border-amber/40"
                   >
-                    <div className="flex h-11 w-14 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-raised">
+                    <div className="relative flex h-11 w-14 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-raised">
                       {photo ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={photo} alt="" className="h-full w-full object-cover" />
+                        <Image src={photo} alt="" fill sizes="56px" className="object-cover" />
                       ) : (
                         <Car className="h-5 w-5 text-muted" />
                       )}
@@ -157,10 +157,9 @@ export default async function DashboardPage() {
                   <div key={listing.id} className="card-lift rounded-card border border-line bg-panel p-5">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-raised">
+                        <div className="relative flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-raised">
                           {photo ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={photo} alt="" className="h-full w-full object-cover" />
+                            <Image src={photo} alt="" fill sizes="64px" className="object-cover" />
                           ) : (
                             <Car className="h-5 w-5 text-muted" />
                           )}
@@ -260,10 +259,9 @@ export default async function DashboardPage() {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-raised">
+                        <div className="relative flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-raised">
                           {photo ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={photo} alt="" className="h-full w-full object-cover" />
+                            <Image src={photo} alt="" fill sizes="64px" className="object-cover" />
                           ) : (
                             <Car className="h-5 w-5 text-muted" />
                           )}
