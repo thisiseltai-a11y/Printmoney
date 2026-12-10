@@ -7,6 +7,8 @@ import { SOUTH_FLORIDA_CITIES } from '@/lib/cities'
 export default function WaitlistForm() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
+  const [level, setLevel] = useState('')
   const [city, setCity] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -20,7 +22,7 @@ export default function WaitlistForm() {
       const res = await fetch('/api/waitlist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, city }),
+        body: JSON.stringify({ name, email, phone, level, city }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Could not join the list.')
@@ -61,6 +63,22 @@ export default function WaitlistForm() {
         required
         className="field-input"
       />
+      <input
+        type="tel"
+        value={phone}
+        onChange={(e) => setPhone(e.target.value)}
+        placeholder="Phone number"
+        required
+        className="field-input"
+      />
+      <select value={level} onChange={(e) => setLevel(e.target.value)} required className="field-input">
+        <option value="" disabled>
+          Chess level
+        </option>
+        <option value="beginner">Beginner</option>
+        <option value="intermediate">Intermediate</option>
+        <option value="expert">Expert</option>
+      </select>
       <select value={city} onChange={(e) => setCity(e.target.value)} className="field-input">
         <option value="">Nearest city (optional)</option>
         {SOUTH_FLORIDA_CITIES.map((c) => (

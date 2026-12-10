@@ -16,8 +16,8 @@ export async function sendWaitlistConfirmationEmail(to: string, name: string) {
     await resend.emails.send({
       from: process.env.RESEND_FROM_EMAIL || 'Rokade <onboarding@resend.dev>',
       to,
-      subject: "You're on the list — Rokade",
-      text: `Hey ${firstName},\n\nYou're on the Rokade waitlist. We're lining up chess nights at bars and kava bars around South Florida, plus free online lessons — you'll be the first to hear when a night near you is set.\n\n— Rokade`,
+      subject: "You're on the list",
+      text: `Hey ${firstName},\n\nYou're on the Rokade waitlist. We're lining up chess nights at bars and kava bars around South Florida. You'll be the first to hear when a night near you is set.\n\nRokade`,
     })
   } catch (err) {
     console.error('sendWaitlistConfirmationEmail failed:', err)

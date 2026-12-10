@@ -17,12 +17,14 @@ export default function PrivacyPolicy() {
 
         <div className="mt-8 space-y-6 leading-relaxed">
           <Section title="What we collect">
-            Joining the waitlist stores your name, email, and (if you share it) your nearest city. That&apos;s it.
-            There are no accounts, passwords, or payment details anywhere on this site.
+            Joining the waitlist stores your name, email, phone number, chess level, and (if you share it) your
+            nearest city. That&apos;s it. There are no accounts, passwords, or payment details anywhere on this
+            site.
           </Section>
           <Section title="How we use it">
-            We use your email to send a one-time confirmation and, later, updates about chess nights near you. We
-            use city information in aggregate to decide where to pitch a bar first.
+            We use your email and phone number to send a one-time confirmation and, later, updates about chess
+            nights near you. We use city and skill-level information in aggregate to decide where to pitch a bar
+            first and how to group players once nights start.
           </Section>
           <Section title="Sharing">
             We don&apos;t sell or share your information with anyone outside Rokade.

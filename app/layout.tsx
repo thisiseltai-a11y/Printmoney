@@ -20,11 +20,11 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: 'Rokade: Chess night is coming to a bar near you',
   description:
-    'Rokade is bringing chess nights to bars and kava bars across South Florida, plus free online lessons. Join the waitlist to find out when a night lands near you.',
-  keywords: 'chess night, chess bar, South Florida chess, learn chess, free chess lessons, Coconut Creek, Coral Springs, Boca Raton, Fort Lauderdale, Pompano Beach, West Palm Beach',
+    'Rokade is bringing chess nights to bars and kava bars across South Florida. Join the waitlist to find out when a night lands near you.',
+  keywords: 'chess night, chess bar, South Florida chess, Coconut Creek, Coral Springs, Boca Raton, Fort Lauderdale, Pompano Beach, West Palm Beach',
   openGraph: {
     title: 'Rokade: Chess night is coming to a bar near you',
-    description: 'Chess nights at South Florida bars and kava bars, plus free online lessons. Join the waitlist.',
+    description: 'Chess nights at South Florida bars and kava bars. Join the waitlist.',
     type: 'website',
     url: 'https://rokadechess.com',
   },

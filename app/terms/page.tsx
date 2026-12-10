@@ -18,8 +18,8 @@ export default function TermsPage() {
         <div className="mt-8 space-y-6 leading-relaxed">
           <Section title="The site">
             Rokade is a coming-soon site collecting interest in chess nights at bars and kava bars across South
-            Florida, and in free online chess lessons. Joining the waitlist doesn&apos;t guarantee a night happens
-            in your area. We&apos;re using signups to decide where to go first.
+            Florida. Joining the waitlist doesn&apos;t guarantee a night happens in your area. We&apos;re using
+            signups to decide where to go first.
           </Section>
           <Section title="Independent brand">
             Rokade is an independent, working brand. It is not affiliated with, endorsed by, or connected to

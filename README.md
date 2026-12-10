@@ -1,10 +1,10 @@
 # Rokade
 
-A coming-soon / waitlist site for Rokade — chess nights at bars and kava
-bars across South Florida, plus free online chess lessons. Collects
-signups to gauge interest before pitching specific venues.
+A coming-soon / waitlist site for Rokade, chess nights at bars and kava
+bars across South Florida. Collects signups (name, email, phone, chess
+level, nearest city) to gauge interest before pitching specific venues.
 
-Rokade is an independent, working brand — not affiliated with Chess.com,
+Rokade is an independent, working brand, not affiliated with Chess.com,
 ChessUp, ChessBar, or any other chess platform or venue.
 
 ## Stack
@@ -32,8 +32,9 @@ ChessUp, ChessBar, or any other chess platform or venue.
 
 ## Architecture notes
 
-- No user accounts — joining the waitlist is just a name/email/(optional)
-  city stored in the `waitlist` table, not a Supabase Auth signup.
+- No user accounts. Joining the waitlist is just a name/email/phone/chess
+  level/(optional) city stored in the `waitlist` table, not a Supabase Auth
+  signup.
 - `lib/supabase/client.ts` / `lib/supabase/server.ts` (session-aware,
   `@supabase/ssr`-based) are carried over from this repo's previous app and
   currently unused by any page — kept in place in case a future
