@@ -30,24 +30,6 @@ body {
   background: #101614;
 }
 
-/* ─── decorative 8x8 chessboard ──────────────────────────────── */
-.chessboard {
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  grid-template-rows: repeat(8, 1fr);
-  aspect-ratio: 1;
-}
-.chessboard > div:nth-child(16n + 1),
-.chessboard > div:nth-child(16n + 3),
-.chessboard > div:nth-child(16n + 5),
-.chessboard > div:nth-child(16n + 7),
-.chessboard > div:nth-child(16n + 10),
-.chessboard > div:nth-child(16n + 12),
-.chessboard > div:nth-child(16n + 14),
-.chessboard > div:nth-child(16n + 16) {
-  background: rgba(232, 163, 61, 0.12);
-}
-
 /* ─── scrollbar (keep it in-theme) ──────────────────────────── */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: #101614; }
