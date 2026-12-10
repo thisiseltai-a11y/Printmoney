@@ -36,7 +36,7 @@ function initialPieces(): Piece[] {
   return pieces
 }
 
-// A short, well-known opening (Ruy Lopez), just enough to feel alive, then it resets and replays.
+// A short, well-known opening (Ruy Lopez) — scrolling down steps through it, scrolling back up reverses it.
 const MOVES: { from: string; to: string }[] = [
   { from: 'e2', to: 'e4' },
   { from: 'e7', to: 'e5' },
@@ -46,32 +46,61 @@ const MOVES: { from: string; to: string }[] = [
   { from: 'g8', to: 'f6' },
 ]
 
+// Pixels of scroll over which the whole sequence plays out.
+const SCROLL_RANGE = 700
+
+function applyMoves(initial: Piece[], moves: { from: string; to: string }[]): Piece[] {
+  return moves.reduce((pieces, move) => {
+    const moving = pieces.find((p) => p.square === move.from)
+    if (!moving) return pieces
+    return pieces.filter((p) => p.square !== move.to).map((p) => (p.id === moving.id ? { ...p, square: move.to } : p))
+  }, initial)
+}
+
 export default function Chessboard({ className }: { className?: string }) {
   const initial = useMemo(initialPieces, [])
-  const [pieces, setPieces] = useState<Piece[]>(initial)
-  const [step, setStep] = useState(0)
+  const [progress, setProgress] = useState(0) // 0..MOVES.length, fractional
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return
+    let ticking = false
+
+    function update() {
+      ticking = false
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight
+      const range = Math.max(1, Math.min(SCROLL_RANGE, maxScroll))
+      const fraction = Math.min(1, Math.max(0, window.scrollY / range))
+      setProgress(fraction * MOVES.length)
     }
-    const delay = step === 0 ? 2600 : step >= MOVES.length ? 2200 : 1300
-    const timer = setTimeout(() => {
-      if (step >= MOVES.length) {
-        setPieces(initial)
-        setStep(0)
-        return
+
+    function onScroll() {
+      if (!ticking) {
+        ticking = true
+        requestAnimationFrame(update)
       }
-      const move = MOVES[step]
-      setPieces((prev) => {
-        const moving = prev.find((p) => p.square === move.from)
-        if (!moving) return prev
-        return prev.filter((p) => p.square !== move.to).map((p) => (p.id === moving.id ? { ...p, square: move.to } : p))
-      })
-      setStep((s) => s + 1)
-    }, delay)
-    return () => clearTimeout(timer)
-  }, [step, initial])
+    }
+
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [])
+
+  const step = Math.min(MOVES.length, Math.floor(progress))
+  const t = step < MOVES.length ? progress - step : 0
+  const basePieces = useMemo(() => applyMoves(initial, MOVES.slice(0, step)), [initial, step])
+
+  const positioned = basePieces.map((piece) => {
+    if (step < MOVES.length && piece.square === MOVES[step].from) {
+      const from = squareCoords(MOVES[step].from)
+      const to = squareCoords(MOVES[step].to)
+      return { ...piece, col: from.col + (to.col - from.col) * t, row: from.row + (to.row - from.row) * t }
+    }
+    const { col, row } = squareCoords(piece.square)
+    return { ...piece, col, row }
+  })
 
   return (
     <div
@@ -86,26 +115,23 @@ export default function Chessboard({ className }: { className?: string }) {
         })}
       </div>
       <div className="absolute inset-0">
-        {pieces.map((piece) => {
-          const { col, row } = squareCoords(piece.square)
-          return (
-            <span
-              key={piece.id}
-              className={`absolute flex items-center justify-center leading-none transition-[left,top] duration-500 ease-in-out ${
-                piece.color === 'w' ? 'text-ink' : 'text-amber'
-              }`}
-              style={{
-                left: `${col * 12.5}%`,
-                top: `${row * 12.5}%`,
-                width: '12.5%',
-                height: '12.5%',
-                fontSize: 'min(6.2vw, 1.9rem)',
-              }}
-            >
-              {GLYPH[piece.type]}
-            </span>
-          )
-        })}
+        {positioned.map((piece) => (
+          <span
+            key={piece.id}
+            className={`absolute flex items-center justify-center leading-none ${
+              piece.color === 'w' ? 'text-ink' : 'text-amber'
+            }`}
+            style={{
+              left: `${piece.col * 12.5}%`,
+              top: `${piece.row * 12.5}%`,
+              width: '12.5%',
+              height: '12.5%',
+              fontSize: 'min(6.2vw, 1.9rem)',
+            }}
+          >
+            {GLYPH[piece.type]}
+          </span>
+        ))}
       </div>
     </div>
   )
