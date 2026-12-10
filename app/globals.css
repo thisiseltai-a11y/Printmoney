@@ -12,38 +12,44 @@
 }
 
 /* ─── ambient background wash ───────────────────────────────────────── */
-/* A soft, flat color wash behind the hero/auth cards — not a dark-mode
-   glow, just enough warmth that the page doesn't read as stark white. */
+/* A soft amber glow behind the hero — enough warmth that the dark lounge
+   background doesn't read as flat black. */
 .ambient-glow {
   position: absolute;
   inset: 0;
   pointer-events: none;
   overflow: hidden;
   z-index: 0;
-  background:
-    radial-gradient(ellipse 900px 420px at 30% -10%, rgba(217,85,10,0.07), transparent 60%),
-    radial-gradient(ellipse 700px 380px at 80% 0%, rgba(13,133,119,0.06), transparent 60%);
+  background: radial-gradient(ellipse 900px 420px at 30% -10%, rgba(232, 163, 61, 0.1), transparent 60%);
 }
 
 html {
   scroll-behavior: smooth;
 }
 body {
-  background: #F7F8FA;
+  background: #101614;
 }
 
-/* ─── data readout (VIN / mileage / price inputs) ─────────── */
-.readout {
-  font-family: var(--font-jbmono), ui-monospace, monospace;
-  letter-spacing: 0.06em;
+/* ─── decorative 8x8 chessboard ──────────────────────────────── */
+.chessboard {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  aspect-ratio: 1;
 }
-.readout::placeholder {
-  letter-spacing: 0.06em;
-  color: #64748B;
+.chessboard > div:nth-child(16n + 1),
+.chessboard > div:nth-child(16n + 3),
+.chessboard > div:nth-child(16n + 5),
+.chessboard > div:nth-child(16n + 7),
+.chessboard > div:nth-child(16n + 10),
+.chessboard > div:nth-child(16n + 12),
+.chessboard > div:nth-child(16n + 14),
+.chessboard > div:nth-child(16n + 16) {
+  background: rgba(232, 163, 61, 0.12);
 }
 
 /* ─── scrollbar (keep it in-theme) ──────────────────────────── */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: #F7F8FA; }
-::-webkit-scrollbar-thumb { background: #CBD2DB; border-radius: 6px; }
-::-webkit-scrollbar-thumb:hover { background: #AEB7C2; }
+::-webkit-scrollbar-track { background: #101614; }
+::-webkit-scrollbar-thumb { background: #2A3532; border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: #3A4845; }

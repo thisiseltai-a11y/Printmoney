@@ -1,40 +1,40 @@
 import type { Metadata } from 'next'
-import { Space_Grotesk, JetBrains_Mono } from 'next/font/google'
+import { Space_Grotesk, Inter } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
 
 const grotesk = Space_Grotesk({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+  weight: ['500', '600', '700'],
   variable: '--font-grotesk',
   display: 'swap',
 })
 
-const jbMono = JetBrains_Mono({
+const inter = Inter({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-jbmono',
+  weight: ['400', '500', '600'],
+  variable: '--font-inter',
   display: 'swap',
 })
 
 export const metadata: Metadata = {
-  title: 'WorthCars — List your car, get real offers',
+  title: 'Rokade — Chess night is coming to a bar near you',
   description:
-    'List your car with a minimum you\'ll actually consider, so every offer is worth your time. Buyers negotiate from their dashboard and get notified the moment you respond.',
-  keywords: 'sell my car, car marketplace, car offers, make an offer on a car, FSBO, sell car online',
+    'Rokade is bringing chess nights to bars and kava bars across South Florida, plus free online lessons. Join the waitlist to find out when a night lands near you.',
+  keywords: 'chess night, chess bar, South Florida chess, learn chess, free chess lessons, Coconut Creek, Coral Springs, Boca Raton, Fort Lauderdale, Pompano Beach, West Palm Beach',
   openGraph: {
-    title: 'WorthCars — List your car, get real offers',
-    description: 'Set your minimum, skip the lowballs, negotiate straight from your dashboard.',
+    title: 'Rokade — Chess night is coming to a bar near you',
+    description: 'Chess nights at South Florida bars and kava bars, plus free online lessons. Join the waitlist.',
     type: 'website',
-    url: 'https://worthcars.com',
+    url: 'https://rokadechess.com',
   },
-  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || 'https://worthcars.com'),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || 'https://rokadechess.com'),
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${grotesk.variable} ${jbMono.variable}`}>
-      <body className="bg-bg text-ink font-grotesk antialiased">
+    <html lang="en" className={`${grotesk.variable} ${inter.variable}`}>
+      <body className="bg-bg font-sans text-ink antialiased">
         {children}
         <Analytics />
       </body>

@@ -1,42 +1,25 @@
 import { Resend } from 'resend'
-import { getSupabase } from './supabase'
 
 export function emailConfigured(): boolean {
   return !!process.env.RESEND_API_KEY
 }
 
-async function getUserEmail(userId: string): Promise<string | null> {
-  const supabase = getSupabase()
-  const { data, error } = await supabase.auth.admin.getUserById(userId)
-  if (error) return null
-  return data.user?.email ?? null
-}
-
-// Mirrors an in-app notification as an email. Best-effort: swallows its own
-// errors so a Resend outage or bad address never breaks the action that
-// triggered the notification (accepting an offer, etc).
-export async function sendNotificationEmail(input: {
-  user_id: string
-  title: string
-  body?: string
-  link?: string
-}) {
+// Best-effort: swallows its own errors so a Resend outage or bad address
+// never breaks the waitlist signup itself — the person still gets added to
+// the list even if the confirmation email fails to send.
+export async function sendWaitlistConfirmationEmail(to: string, name: string) {
   if (!emailConfigured()) return
   try {
-    const email = await getUserEmail(input.user_id)
-    if (!email) return
-
     const resend = new Resend(process.env.RESEND_API_KEY)
-    const siteUrl = process.env.NEXT_PUBLIC_BASE_URL
-    const url = input.link ? `${siteUrl ?? ''}${input.link}` : undefined
+    const firstName = name.trim().split(/\s+/)[0] || 'there'
 
     await resend.emails.send({
-      from: process.env.RESEND_FROM_EMAIL || 'WorthCars <onboarding@resend.dev>',
-      to: email,
-      subject: input.title,
-      text: [input.body, url].filter(Boolean).join('\n\n'),
+      from: process.env.RESEND_FROM_EMAIL || 'Rokade <onboarding@resend.dev>',
+      to,
+      subject: "You're on the list — Rokade",
+      text: `Hey ${firstName},\n\nYou're on the Rokade waitlist. We're lining up chess nights at bars and kava bars around South Florida, plus free online lessons — you'll be the first to hear when a night near you is set.\n\n— Rokade`,
     })
   } catch (err) {
-    console.error('sendNotificationEmail failed:', err)
+    console.error('sendWaitlistConfirmationEmail failed:', err)
   }
 }

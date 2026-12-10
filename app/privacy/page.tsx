@@ -3,8 +3,8 @@ import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy — WorthCars',
-  description: 'How WorthCars collects, uses, and protects your information.',
+  title: 'Privacy Policy — Rokade',
+  description: 'How Rokade collects, uses, and protects your information.',
 }
 
 export default function PrivacyPolicy() {
@@ -16,23 +16,22 @@ export default function PrivacyPolicy() {
         <p className="mt-2 font-mono text-xs text-muted">Last updated {new Date().toLocaleDateString()}</p>
 
         <div className="mt-8 space-y-6 leading-relaxed">
-          <Section title="Accounts">
-            Making or receiving offers requires an account (email and password). We store your email, display name,
-            listings, offers, and the messages/notifications tied to your activity on the platform.
+          <Section title="What we collect">
+            Joining the waitlist stores your name, email, and (if you share it) your nearest city. That&apos;s it —
+            there are no accounts, passwords, or payment details anywhere on this site.
           </Section>
-          <Section title="Listings and offers">
-            Listing details and photos you post are visible to anyone browsing the site. Offer amounts and
-            negotiation history are visible only to the buyer and seller involved.
+          <Section title="How we use it">
+            We use your email to send a one-time confirmation and, later, updates about chess nights near you. We
+            use city information in aggregate to decide where to pitch a bar first.
           </Section>
-          <Section title="VIN decoding">
-            If you enter a VIN while creating a listing, the vehicle attributes (year/make/model/trim/engine) come
-            from the NHTSA vPIC API, a public federal service. We don&apos;t share your VIN with anyone else.
+          <Section title="Sharing">
+            We don&apos;t sell or share your information with anyone outside Rokade.
           </Section>
           <Section title="Data retention">
-            Account, listing, and offer data is retained to operate the service. Contact us to request deletion of
-            your account and associated data.
+            We keep waitlist entries until a night launches in your area or you ask us to remove you. Contact us to
+            request deletion at any time.
           </Section>
-          <Section title="Contact">Questions about this policy? Reach us at privacy@worthcars.com.</Section>
+          <Section title="Contact">Questions about this policy? Reach us at hello@rokadechess.com.</Section>
         </div>
       </main>
       <Footer />

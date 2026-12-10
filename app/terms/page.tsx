@@ -3,8 +3,8 @@ import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 
 export const metadata: Metadata = {
-  title: 'Terms of Service — WorthCars',
-  description: 'Terms governing use of WorthCars.',
+  title: 'Terms of Service — Rokade',
+  description: 'Terms governing use of Rokade.',
 }
 
 export default function TermsPage() {
@@ -16,25 +16,20 @@ export default function TermsPage() {
         <p className="mt-2 font-mono text-xs text-muted">Last updated {new Date().toLocaleDateString()}</p>
 
         <div className="mt-8 space-y-6 leading-relaxed">
-          <Section title="The service">
-            WorthCars lets sellers list a vehicle with an asking price and a minimum offer, and lets signed-in
-            buyers submit offers, negotiate, and get notified when the seller responds. WorthCars is not a party to
-            any resulting sale — it&apos;s between the buyer and seller to agree final terms, inspect the vehicle,
-            and complete the transaction (title transfer, payment, etc.) themselves.
+          <Section title="The site">
+            Rokade is a coming-soon site collecting interest in chess nights at bars and kava bars across South
+            Florida, and in free online chess lessons. Joining the waitlist doesn&apos;t guarantee a night happens
+            in your area — we&apos;re using signups to decide where to go first.
           </Section>
-          <Section title="No warranty on listings">
-            Sellers are solely responsible for the accuracy of their listing. WorthCars doesn&apos;t inspect
-            vehicles or verify listing details.
-          </Section>
-          <Section title="Offers are not binding contracts">
-            An accepted offer on WorthCars indicates mutual interest at a price — it is not itself a binding sale
-            contract. Buyers and sellers are responsible for completing the sale through their own legal process.
+          <Section title="Independent brand">
+            Rokade is an independent, working brand. It is not affiliated with, endorsed by, or connected to
+            Chess.com, ChessUp, ChessBar, or any other chess platform, brand, or venue. It is also not affiliated
+            with any specific bar or kava bar unless and until a partnership is announced.
           </Section>
           <Section title="Acceptable use">
-            Don&apos;t submit offers you don&apos;t intend to honor, post listings for vehicles you don&apos;t have
-            the right to sell, or try to circumvent a seller&apos;s stated minimum offer.
+            Don&apos;t use the waitlist form to submit false information or spam it with repeated signups.
           </Section>
-          <Section title="Contact">Questions? Reach us at support@worthcars.com.</Section>
+          <Section title="Contact">Questions? Reach us at hello@rokadechess.com.</Section>
         </div>
       </main>
       <Footer />

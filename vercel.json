@@ -1,8 +1,0 @@
-{
-  "crons": [
-    {
-      "path": "/api/cron/offer-reminders",
-      "schedule": "0 9 * * *"
-    }
-  ]
-}
