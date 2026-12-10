@@ -11,7 +11,7 @@ export default function WhatItIs() {
           </div>
           <h3 className="font-grotesk text-lg font-semibold text-ink">Chess nights at bars</h3>
           <p className="mt-2 text-sm leading-relaxed text-muted">
-            Regular chess nights at bars and kava bars around South Florida — boards out, drinks flowing, no
+            Regular chess nights at bars and kava bars around South Florida: boards out, drinks flowing, no
             tournament pressure. Show up solo or bring a friend; there&apos;s always someone to play.
           </p>
         </div>
@@ -22,7 +22,7 @@ export default function WhatItIs() {
           <h3 className="font-grotesk text-lg font-semibold text-ink">Free online lessons</h3>
           <p className="mt-2 text-sm leading-relaxed text-muted">
             Never played, or haven&apos;t since you were a kid? Free lessons online get you comfortable with the
-            board before your first night out — no pressure to be good, just to not be lost.
+            board before your first night out. No pressure to be good, just to not be lost.
           </p>
         </div>
       </div>

@@ -3,7 +3,7 @@ import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 
 export const metadata: Metadata = {
-  title: 'Terms of Service — Rokade',
+  title: 'Rokade Terms of Service',
   description: 'Terms governing use of Rokade.',
 }
 
@@ -19,7 +19,7 @@ export default function TermsPage() {
           <Section title="The site">
             Rokade is a coming-soon site collecting interest in chess nights at bars and kava bars across South
             Florida, and in free online chess lessons. Joining the waitlist doesn&apos;t guarantee a night happens
-            in your area — we&apos;re using signups to decide where to go first.
+            in your area. We&apos;re using signups to decide where to go first.
           </Section>
           <Section title="Independent brand">
             Rokade is an independent, working brand. It is not affiliated with, endorsed by, or connected to

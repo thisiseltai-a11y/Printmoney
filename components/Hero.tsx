@@ -16,7 +16,7 @@ export default function Hero() {
             Chess night is coming <span className="text-amber">to a bar near you.</span>
           </h1>
           <p className="mt-5 max-w-lg text-lg text-muted">
-            Rokade is bringing chess nights to bars and kava bars across South Florida — plus free online lessons
+            Rokade is bringing chess nights to bars and kava bars across South Florida, plus free online lessons
             if you want to get better before you show up. Join the list and we&apos;ll let you know the moment a
             night lands near you.
           </p>

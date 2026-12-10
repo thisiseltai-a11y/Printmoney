@@ -12,7 +12,7 @@ export default function NotFound() {
           <Crown className="h-7 w-7 text-amber" />
         </div>
         <h1 className="font-grotesk text-2xl font-semibold text-ink">Page not found</h1>
-        <p className="mt-2 max-w-sm text-sm text-muted">That page doesn&apos;t exist — the link might be wrong.</p>
+        <p className="mt-2 max-w-sm text-sm text-muted">That page doesn&apos;t exist. The link might be wrong.</p>
         <Link
           href="/"
           className="mt-6 rounded-sm bg-amber px-6 py-3 font-semibold text-bg transition hover:opacity-90"

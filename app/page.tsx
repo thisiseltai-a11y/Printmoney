@@ -16,7 +16,7 @@ export default function HomePage() {
         <div className="mx-auto max-w-sm text-center">
           <h2 className="font-grotesk text-3xl font-semibold tracking-tight text-ink">Join the list</h2>
           <p className="mt-2 text-sm text-muted">
-            No spam, just a heads-up when there&apos;s a chess night near you — and first access to the free
+            No spam, just a heads up when there&apos;s a chess night near you, and first access to the free
             lessons.
           </p>
         </div>

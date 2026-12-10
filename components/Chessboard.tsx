@@ -36,7 +36,7 @@ function initialPieces(): Piece[] {
   return pieces
 }
 
-// A short, well-known opening (Ruy Lopez) — just enough to feel alive, then it resets and replays.
+// A short, well-known opening (Ruy Lopez), just enough to feel alive, then it resets and replays.
 const MOVES: { from: string; to: string }[] = [
   { from: 'e2', to: 'e4' },
   { from: 'e7', to: 'e5' },

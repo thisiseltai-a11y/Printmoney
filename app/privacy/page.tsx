@@ -3,7 +3,7 @@ import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy — Rokade',
+  title: 'Rokade Privacy Policy',
   description: 'How Rokade collects, uses, and protects your information.',
 }
 
@@ -17,8 +17,8 @@ export default function PrivacyPolicy() {
 
         <div className="mt-8 space-y-6 leading-relaxed">
           <Section title="What we collect">
-            Joining the waitlist stores your name, email, and (if you share it) your nearest city. That&apos;s it —
-            there are no accounts, passwords, or payment details anywhere on this site.
+            Joining the waitlist stores your name, email, and (if you share it) your nearest city. That&apos;s it.
+            There are no accounts, passwords, or payment details anywhere on this site.
           </Section>
           <Section title="How we use it">
             We use your email to send a one-time confirmation and, later, updates about chess nights near you. We

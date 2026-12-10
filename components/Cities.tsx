@@ -6,7 +6,7 @@ export default function Cities() {
       <div className="mx-auto max-w-6xl px-6 py-16 text-center">
         <h2 className="font-grotesk text-2xl font-semibold tracking-tight text-ink">Where we&apos;re starting</h2>
         <p className="mx-auto mt-2 max-w-md text-sm text-muted">
-          Tell us where you are — it&apos;s how we decide which bar gets pitched first.
+          Tell us where you are. It&apos;s how we decide which bar gets pitched first.
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           {SOUTH_FLORIDA_CITIES.map((city) => (
