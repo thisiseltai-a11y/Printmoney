@@ -111,7 +111,7 @@ export default function Chessboard({ className }: { className?: string }) {
           const row = Math.floor(i / 8)
           const col = i % 8
           const light = (row + col) % 2 === 0
-          return <div key={i} className={light ? 'bg-panel' : 'bg-[rgba(232,163,61,0.14)]'} />
+          return <div key={i} className={light ? 'bg-raised' : 'bg-[rgba(232,163,61,0.28)]'} />
         })}
       </div>
       <div className="absolute inset-0">
