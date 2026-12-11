@@ -111,22 +111,25 @@ export default function Chessboard({ className }: { className?: string }) {
           const row = Math.floor(i / 8)
           const col = i % 8
           const light = (row + col) % 2 === 0
-          return <div key={i} className={light ? 'bg-raised' : 'bg-[rgba(232,163,61,0.28)]'} />
+          return <div key={i} className={light ? 'bg-[#E7DCC2]' : 'bg-amber'} />
         })}
       </div>
       <div className="absolute inset-0">
         {positioned.map((piece) => (
           <span
             key={piece.id}
-            className={`absolute flex items-center justify-center leading-none ${
-              piece.color === 'w' ? 'text-ink' : 'text-amber'
-            }`}
+            className="absolute flex items-center justify-center leading-none"
             style={{
               left: `${piece.col * 12.5}%`,
               top: `${piece.row * 12.5}%`,
               width: '12.5%',
               height: '12.5%',
               fontSize: 'min(6.2vw, 1.9rem)',
+              color: piece.color === 'w' ? '#FAF7EF' : '#17120D',
+              textShadow:
+                piece.color === 'w'
+                  ? '0 0 1px rgba(23,18,13,0.8), 0 0 3px rgba(23,18,13,0.6)'
+                  : '0 0 1px rgba(250,247,239,0.8), 0 0 3px rgba(250,247,239,0.6)',
             }}
           >
             {GLYPH[piece.type]}
