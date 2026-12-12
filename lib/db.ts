@@ -1,8 +1,6 @@
-import { getSupabase } from './supabase'
+import { getSupabase, dbConfigured } from './supabase'
 
-export function dbConfigured(): boolean {
-  return !!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY)
-}
+export { dbConfigured }
 
 function requireDb() {
   if (!dbConfigured()) {

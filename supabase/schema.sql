@@ -27,3 +27,25 @@ create index if not exists waitlist_created_idx on waitlist (created_at desc);
 -- All writes go through the service-role key (see lib/supabase.ts), which
 -- bypasses RLS — enabled anyway so no other key/role can read signups.
 alter table waitlist enable row level security;
+
+-- Rokade chess community: players are identified by their linked Lichess
+-- account (Lichess OAuth is the whole identity system, there's no separate
+-- email/password account layer).
+create table if not exists players (
+  id bigint generated always as identity primary key,
+  lichess_id text not null unique,
+  lichess_username text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists players_lichess_id_idx on players (lichess_id);
+alter table players enable row level security;
+
+-- DB-backed session tokens (set as an httpOnly cookie), not JWTs.
+create table if not exists sessions (
+  token text primary key,
+  player_id bigint not null references players (id) on delete cascade,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists sessions_player_id_idx on sessions (player_id);
+alter table sessions enable row level security;
