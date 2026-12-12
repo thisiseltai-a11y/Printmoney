@@ -1,18 +1,21 @@
 import type { Metadata } from 'next'
-import { Space_Grotesk, Inter } from 'next/font/google'
+import localFont from 'next/font/local'
 import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
 
-const grotesk = Space_Grotesk({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
+// Self-hosted (not next/font/google): the build shouldn't depend on reaching
+// Google's font CDN. These are the same Space Grotesk / Inter variable fonts,
+// just bundled locally, latin subset, woff2.
+const grotesk = localFont({
+  src: './fonts/space-grotesk-variable.woff2',
+  weight: '500 700',
   variable: '--font-grotesk',
   display: 'swap',
 })
 
-const inter = Inter({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+const inter = localFont({
+  src: './fonts/inter-variable.woff2',
+  weight: '400 600',
   variable: '--font-inter',
   display: 'swap',
 })
