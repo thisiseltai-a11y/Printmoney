@@ -11,6 +11,7 @@ const LINKS = [
   { href: '/arena', label: 'Arena' },
   { href: '/leaderboard', label: 'Leaderboard' },
   { href: '/teams', label: 'Teams' },
+  { href: '/puzzle', label: 'Puzzle' },
   { href: '/profile', label: 'Profile' },
 ]
 

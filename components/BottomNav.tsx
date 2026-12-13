@@ -2,13 +2,14 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Home, Swords, Trophy, Users, CircleUserRound } from 'lucide-react'
+import { Home, Swords, Trophy, Users, Puzzle, CircleUserRound } from 'lucide-react'
 
 const TABS = [
   { href: '/', label: 'Home', icon: Home },
   { href: '/arena', label: 'Arena', icon: Swords },
   { href: '/leaderboard', label: 'Leaders', icon: Trophy },
   { href: '/teams', label: 'Teams', icon: Users },
+  { href: '/puzzle', label: 'Puzzle', icon: Puzzle },
   { href: '/profile', label: 'Profile', icon: CircleUserRound },
 ]
 

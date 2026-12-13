@@ -1,63 +1,41 @@
-import PuzzleBoard from '@/components/puzzle/PuzzleBoard'
+import Link from 'next/link'
+import MiniBoard from '@/components/ui/MiniBoard'
 import { getCurrentPlayer } from '@/lib/session'
 import { hasSolvedToday, getPuzzleStreak } from '@/lib/puzzleProgress'
+import { getDailyPuzzle } from '@/lib/dailyPuzzle'
 
-interface DailyPuzzleData {
-  id: string
-  fen: string
-  solution: string[]
-  rating: number
-}
-
-// Real, live data — Lichess's puzzle-of-the-day endpoint is public and
-// unauthenticated, so this needs no DB storage of its own (unlike
-// Arena/Leaderboard/Teams, which are still sample data pending Steps 2-4).
-// Cached 24h server-side (Next's data cache) instead of re-fetching Lichess
-// on every page load — not calendar-aligned to Lichess's own rotation, which
-// is an acceptable trade-off for a simple "refresh about once a day."
-async function getDailyPuzzle(): Promise<DailyPuzzleData | null> {
-  try {
-    const res = await fetch('https://lichess.org/api/puzzle/daily', {
-      headers: { 'User-Agent': 'Rokade (rokadechess.com)' },
-      next: { revalidate: 86400 },
-    })
-    if (!res.ok) return null
-    const data = await res.json()
-    return {
-      id: data.puzzle.id,
-      fen: data.puzzle.fen,
-      solution: data.puzzle.solution,
-      rating: data.puzzle.rating,
-    }
-  } catch {
-    return null
-  }
-}
-
+// A small static preview on the homepage, same pattern as
+// LeaderboardPreview/TeamsPreview (board + status, full interactive
+// experience lives on its own /puzzle page since the board needs more
+// room than a homepage card can give it).
 export default async function DailyPuzzle() {
   const puzzle = await getDailyPuzzle()
   if (!puzzle) return null
 
   const player = await getCurrentPlayer()
-  const [initialSolved, initialStreak] = player
+  const [solved, streak] = player
     ? await Promise.all([hasSolvedToday(player.id), getPuzzleStreak(player.id)])
     : [false, 0]
 
   return (
-    <section className="mx-auto max-w-xl px-6 py-10">
-      <h2 className="font-grotesk text-2xl font-semibold text-ink">Daily puzzle</h2>
-      <div className="mt-5 rounded-card border border-line bg-panel p-6">
-        <PuzzleBoard
-          key={puzzle.id}
-          fen={puzzle.fen}
-          solution={puzzle.solution}
-          rating={puzzle.rating}
-          puzzleId={puzzle.id}
-          loggedIn={!!player}
-          initialSolved={initialSolved}
-          initialStreak={initialStreak}
-        />
+    <section className="mx-auto max-w-3xl px-6 py-10">
+      <div className="flex items-center justify-between">
+        <h2 className="font-grotesk text-2xl font-semibold text-ink">Daily puzzle</h2>
+        <Link href="/puzzle" className="text-sm font-medium text-lime hover:opacity-80">
+          Play puzzle →
+        </Link>
       </div>
+      <Link href="/puzzle" className="card-lift mt-5 flex items-center gap-5 rounded-card border border-line bg-panel p-4">
+        <MiniBoard fen={puzzle.fen} className="w-28 shrink-0 sm:w-36" />
+        <div>
+          <p className="font-grotesk font-semibold text-ink">
+            {solved ? <span className="text-lime">Solved today</span> : `Rating ${puzzle.rating}`}
+          </p>
+          <p className="mt-1 text-sm text-muted">
+            {solved ? (streak > 1 ? `${streak}-day streak` : 'Come back tomorrow for a new one.') : 'Find the best move for the side to move.'}
+          </p>
+        </div>
+      </Link>
     </section>
   )
 }

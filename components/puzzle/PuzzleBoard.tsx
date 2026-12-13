@@ -200,7 +200,7 @@ export default function PuzzleBoard({
           piece/board CSS. So the shake class lives on this outer, React-owned div, and
           the inner ref'd div's className is a static string React never needs to touch. */}
       <div
-        className={`mx-auto w-full sm:max-w-md ${shake ? 'puzzle-shake' : ''}`}
+        className={`mx-auto w-full sm:max-w-xl ${shake ? 'puzzle-shake' : ''}`}
         style={{ aspectRatio: '1 / 1' }}
       >
         <div ref={wrapRef} className="puzzle-board-wrap h-full w-full" />
