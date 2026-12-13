@@ -6,11 +6,20 @@ import TeamsPreview from '@/components/home/TeamsPreview'
 import DiscordCard from '@/components/home/DiscordCard'
 import { getCurrentPlayer } from '@/lib/session'
 
-export default async function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: { login_error?: string }
+}) {
   const player = await getCurrentPlayer()
 
   return (
     <div className="bg-bg">
+      {searchParams.login_error && (
+        <div className="border-b border-line bg-panel px-6 py-3 text-center text-sm font-semibold text-red-400">
+          {searchParams.login_error}
+        </div>
+      )}
       <Hero player={player} />
       <NextArenaCard />
       <LeaderboardPreview player={player} />

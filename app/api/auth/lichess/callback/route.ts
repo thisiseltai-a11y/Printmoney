@@ -42,6 +42,7 @@ export async function GET(req: NextRequest) {
     return res
   } catch (err) {
     console.error('Lichess OAuth callback failed:', err)
-    return fail('Could not log in with Lichess. Try again.')
+    const detail = err instanceof Error ? err.message : String(err)
+    return fail(`Could not log in with Lichess: ${detail}`)
   }
 }
