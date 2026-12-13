@@ -64,3 +64,19 @@ create table if not exists puzzle_solves (
 );
 create index if not exists puzzle_solves_player_idx on puzzle_solves (player_id, solved_date desc);
 alter table puzzle_solves enable row level security;
+
+-- One row per weekly arena the cron job (lib/arena.ts) creates on Lichess.
+-- Just records what was created and when — live status, standings, and
+-- player counts are read live from Lichess's own tournament API, not
+-- duplicated here. Final results/leaderboard population is Step 3, not this
+-- table's job.
+create table if not exists arenas (
+  id bigint generated always as identity primary key,
+  lichess_id text not null unique,
+  name text not null,
+  starts_at timestamptz not null,
+  duration_minutes integer not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists arenas_starts_at_idx on arenas (starts_at desc);
+alter table arenas enable row level security;

@@ -5,6 +5,7 @@ import DailyPuzzle from '@/components/home/DailyPuzzle'
 import TeamsPreview from '@/components/home/TeamsPreview'
 import DiscordCard from '@/components/home/DiscordCard'
 import { getCurrentPlayer } from '@/lib/session'
+import { getArenaCardData } from '@/lib/arena'
 
 export default async function HomePage({
   searchParams,
@@ -12,6 +13,7 @@ export default async function HomePage({
   searchParams: { login_error?: string }
 }) {
   const player = await getCurrentPlayer()
+  const arenaCard = await getArenaCardData()
 
   return (
     <div className="bg-bg">
@@ -21,7 +23,7 @@ export default async function HomePage({
         </div>
       )}
       <Hero player={player} />
-      <NextArenaCard />
+      <NextArenaCard {...arenaCard} />
       <LeaderboardPreview player={player} />
       <DailyPuzzle />
       <TeamsPreview />
