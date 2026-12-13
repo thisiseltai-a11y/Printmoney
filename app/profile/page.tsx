@@ -3,6 +3,7 @@ import { Trophy, Users, DollarSign } from 'lucide-react'
 import Avatar from '@/components/Avatar'
 import { getCurrentPlayer } from '@/lib/session'
 import { fetchLichessProfile } from '@/lib/lichess'
+import { getPuzzleStreak } from '@/lib/puzzleProgress'
 
 export const metadata: Metadata = { title: 'Your profile: Rokade' }
 
@@ -24,6 +25,7 @@ export default async function ProfilePage() {
   }
 
   const profile = await fetchLichessProfile(player.lichess_username)
+  const puzzleStreak = await getPuzzleStreak(player.id)
   const memberSince = new Date(player.created_at).toLocaleDateString(undefined, {
     year: 'numeric',
     month: 'short',
@@ -39,7 +41,7 @@ export default async function ProfilePage() {
         </div>
       </div>
 
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
         <div className="rounded-card border border-line bg-panel p-4 text-center">
           <p className="font-grotesk text-xl font-bold text-lime">{profile?.blitzRating ?? '—'}</p>
           <p className="mt-1 text-xs text-muted">Blitz rating</p>
@@ -55,6 +57,10 @@ export default async function ProfilePage() {
         <div className="rounded-card border border-line bg-panel p-4 text-center">
           <p className="font-grotesk text-xl font-bold text-ink">{profile?.gamesPlayed ?? '—'}</p>
           <p className="mt-1 text-xs text-muted">Lichess games</p>
+        </div>
+        <div className="rounded-card border border-line bg-panel p-4 text-center">
+          <p className="font-grotesk text-xl font-bold text-lime">{puzzleStreak}</p>
+          <p className="mt-1 text-xs text-muted">Puzzle streak</p>
         </div>
       </div>
 

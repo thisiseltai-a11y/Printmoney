@@ -49,3 +49,18 @@ create table if not exists sessions (
 );
 create index if not exists sessions_player_id_idx on sessions (player_id);
 alter table sessions enable row level security;
+
+-- One row per player per day they solve the daily puzzle — used to show a
+-- "Solved!" state once and compute a solve streak. `solved_date` is the UTC
+-- calendar date at solve time (not tied to Lichess's own puzzle id), kept in
+-- the same spirit as the 24h server-side cache on the puzzle fetch itself.
+create table if not exists puzzle_solves (
+  id bigint generated always as identity primary key,
+  player_id bigint not null references players (id) on delete cascade,
+  puzzle_id text not null,
+  solved_date date not null,
+  created_at timestamptz not null default now(),
+  unique (player_id, solved_date)
+);
+create index if not exists puzzle_solves_player_idx on puzzle_solves (player_id, solved_date desc);
+alter table puzzle_solves enable row level security;
