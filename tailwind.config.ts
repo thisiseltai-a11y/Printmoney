@@ -16,7 +16,7 @@ const config: Config = {
         line: '#2E3135',
         ink: '#FFFFFF',
         muted: '#9BA1A8',
-        lime: '#B6FF3F',
+        lime: '#EBA644',
       },
       fontFamily: {
         grotesk: ['var(--font-grotesk)', 'system-ui', 'sans-serif'],
@@ -27,7 +27,7 @@ const config: Config = {
         card: '14px',
       },
       boxShadow: {
-        lime: '0 0 24px rgba(182,255,63,0.18)',
+        lime: '0 0 24px rgba(235,166,68,0.18)',
         card: '0 1px 2px rgba(0,0,0,0.2)',
         'card-hover': '0 12px 28px -8px rgba(0,0,0,0.4)',
       },
