@@ -10,7 +10,7 @@ export default function ContactPage() {
       <main className="mx-auto max-w-2xl px-6 py-16 text-muted">
         <h1 className="font-grotesk text-3xl font-semibold text-ink">Contact</h1>
         <p className="mt-3 rounded-sm border border-lime/30 bg-lime/10 px-4 py-2 text-sm text-lime">
-          Placeholder content — edit before launch.
+          Placeholder content. Edit before launch.
         </p>
 
         <div className="mt-8 space-y-4">

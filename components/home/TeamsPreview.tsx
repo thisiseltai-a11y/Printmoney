@@ -33,13 +33,13 @@ export default function TeamsPreview() {
       </div>
       <div className="mt-5 flex flex-wrap gap-3">
         <button
-          onClick={() => setNote('Teams launch soon — check back after the next arena.')}
+          onClick={() => setNote('Teams launch soon. Check back after the next arena.')}
           className="rounded-sm bg-lime px-5 py-2.5 text-sm font-semibold text-bg transition hover:opacity-90"
         >
           Create a team
         </button>
         <button
-          onClick={() => setNote('Teams launch soon — check back after the next arena.')}
+          onClick={() => setNote('Teams launch soon. Check back after the next arena.')}
           className="rounded-sm border border-line px-5 py-2.5 text-sm font-medium text-ink transition hover:border-lime"
         >
           Join a team

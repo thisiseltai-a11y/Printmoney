@@ -8,13 +8,13 @@ export default function RulesPage() {
       <main className="mx-auto max-w-2xl px-6 py-16 text-muted">
         <h1 className="font-grotesk text-3xl font-semibold text-ink">Rules</h1>
         <p className="mt-3 rounded-sm border border-lime/30 bg-lime/10 px-4 py-2 text-sm text-lime">
-          Placeholder content — edit before launch.
+          Placeholder content. Edit before launch.
         </p>
 
         <div className="mt-8 space-y-6 leading-relaxed">
           <Section title="How the arena works">
             Every week, Rokade runs one Lichess arena tournament open to anyone who logs in with Lichess. Entry is
-            always free. Play as many games as you want during the arena window — your Lichess arena score becomes
+            always free. Play as many games as you want during the arena window. Your Lichess arena score becomes
             your Rokade points for that week.
           </Section>
           <Section title="Eligibility">
@@ -28,7 +28,7 @@ export default function RulesPage() {
           </Section>
           <Section title="Prize payout">
             The winner is shown as &quot;pending&quot; for 7 days after the arena ends, then &quot;confirmed&quot;
-            once a final review is done. Prizes are paid out manually — payout method details will be published
+            once a final review is done. Prizes are paid out manually. Payout method details will be published
             here.
           </Section>
           <Section title="18+">

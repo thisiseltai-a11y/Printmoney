@@ -77,7 +77,7 @@ export default async function ProfilePage() {
           <Trophy className="h-4 w-4 text-lime" />
           Past results
         </h2>
-        <p className="mt-2 text-sm text-muted">No arenas recorded yet — results ship in Step 3.</p>
+        <p className="mt-2 text-sm text-muted">No arenas recorded yet. Results ship in Step 3.</p>
       </div>
 
       <div className="mt-4 rounded-card border border-line bg-panel p-5">
@@ -85,7 +85,7 @@ export default async function ProfilePage() {
           <DollarSign className="h-4 w-4 text-lime" />
           Prize history
         </h2>
-        <p className="mt-2 text-sm text-muted">No prizes yet — the prize/eligibility system ships in Step 5.</p>
+        <p className="mt-2 text-sm text-muted">No prizes yet. The prize/eligibility system ships in Step 5.</p>
       </div>
     </div>
   )

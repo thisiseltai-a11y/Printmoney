@@ -16,7 +16,7 @@ export default function ArenaPage() {
       <div className="mx-auto max-w-3xl px-6 pt-10">
         <h1 className="font-grotesk text-3xl font-semibold text-ink">Arena</h1>
         <p className="mt-1 text-sm text-muted">
-          No arena is running right now — here&apos;s the upcoming one. Once Step 2 ships, this page shows live
+          No arena is running right now. Here&apos;s the upcoming one. Once Step 2 ships, this page will show live
           status while an arena is in progress.
         </p>
       </div>
