@@ -43,7 +43,7 @@ export default async function ProfilePage() {
 
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
         <div className="rounded-card border border-line bg-panel p-4 text-center">
-          <p className="font-grotesk text-xl font-bold text-lime">{profile?.blitzRating ?? '—'}</p>
+          <p className="font-grotesk text-xl font-bold text-lime">{profile?.blitzRating ?? 'N/A'}</p>
           <p className="mt-1 text-xs text-muted">Blitz rating</p>
         </div>
         <div className="rounded-card border border-line bg-panel p-4 text-center">
@@ -51,11 +51,11 @@ export default async function ProfilePage() {
           <p className="mt-1 text-xs text-muted">Arenas played</p>
         </div>
         <div className="rounded-card border border-line bg-panel p-4 text-center">
-          <p className="font-grotesk text-xl font-bold text-ink">—</p>
+          <p className="font-grotesk text-xl font-bold text-ink">N/A</p>
           <p className="mt-1 text-xs text-muted">Best finish</p>
         </div>
         <div className="rounded-card border border-line bg-panel p-4 text-center">
-          <p className="font-grotesk text-xl font-bold text-ink">{profile?.gamesPlayed ?? '—'}</p>
+          <p className="font-grotesk text-xl font-bold text-ink">{profile?.gamesPlayed ?? 'N/A'}</p>
           <p className="mt-1 text-xs text-muted">Lichess games</p>
         </div>
         <div className="rounded-card border border-line bg-panel p-4 text-center">

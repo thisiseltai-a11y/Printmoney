@@ -28,7 +28,7 @@ export default function LeaderboardPreview({ player }: { player: Player | null }
         ))}
         {player && !inTop5 && (
           <div className="flex items-center gap-3 border-t border-line bg-lime/10 px-4 py-3">
-            <span className="w-5 text-sm font-semibold text-muted">—</span>
+            <span className="w-5 text-sm font-semibold text-muted">NR</span>
             <span className="w-4" />
             <Avatar username={player.lichess_username} size={28} />
             <span className="flex-1 truncate text-sm font-medium text-lime">{player.lichess_username} (you)</span>
