@@ -10,13 +10,13 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        bg: '#101614',
-        panel: '#192220',
-        raised: '#1F2A27',
-        line: '#2A3532',
-        ink: '#F3EEE3',
-        muted: '#C9C4B6',
-        amber: '#E8A33D',
+        bg: '#121315',
+        panel: '#1A1C1F',
+        raised: '#222529',
+        line: '#2E3135',
+        ink: '#FFFFFF',
+        muted: '#9BA1A8',
+        lime: '#B6FF3F',
       },
       fontFamily: {
         grotesk: ['var(--font-grotesk)', 'system-ui', 'sans-serif'],
@@ -27,7 +27,7 @@ const config: Config = {
         card: '14px',
       },
       boxShadow: {
-        amber: '0 0 24px rgba(232,163,61,0.18)',
+        lime: '0 0 24px rgba(182,255,63,0.18)',
         card: '0 1px 2px rgba(0,0,0,0.2)',
         'card-hover': '0 12px 28px -8px rgba(0,0,0,0.4)',
       },

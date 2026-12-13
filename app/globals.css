@@ -4,16 +4,14 @@
 
 @layer components {
   .field-input {
-    @apply h-12 w-full rounded-sm border border-line bg-raised px-4 py-3 text-sm text-ink outline-none transition focus:border-amber;
+    @apply h-12 w-full rounded-sm border border-line bg-raised px-4 py-3 text-sm text-ink outline-none transition focus:border-lime;
   }
   .card-lift {
     @apply transition duration-200 ease-out hover:-translate-y-0.5 hover:shadow-card-hover;
   }
 }
 
-/* ─── ambient background wash ───────────────────────────────────────── */
-/* A soft amber glow behind the hero — enough warmth that the dark lounge
-   background doesn't read as flat black. */
+/* ─── ambient background wash (old amber-lounge hero, now unused) ───── */
 .ambient-glow {
   position: absolute;
   inset: 0;
@@ -23,15 +21,26 @@
   background: radial-gradient(ellipse 900px 420px at 30% -10%, rgba(232, 163, 61, 0.1), transparent 60%);
 }
 
+/* A faint lime glow behind the new hero — enough to lift the charcoal
+   background off flat black without competing with the lime accent color. */
+.ambient-glow-lime {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+  background: radial-gradient(ellipse 900px 420px at 30% -10%, rgba(182, 255, 63, 0.08), transparent 60%);
+}
+
 html {
   scroll-behavior: smooth;
 }
 body {
-  background: #101614;
+  background: #121315;
 }
 
 /* ─── scrollbar (keep it in-theme) ──────────────────────────── */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: #101614; }
-::-webkit-scrollbar-thumb { background: #2A3532; border-radius: 6px; }
-::-webkit-scrollbar-thumb:hover { background: #3A4845; }
+::-webkit-scrollbar-track { background: #121315; }
+::-webkit-scrollbar-thumb { background: #2E3135; border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: #3A3F44; }

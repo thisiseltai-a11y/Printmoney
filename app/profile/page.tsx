@@ -1,43 +1,86 @@
 import type { Metadata } from 'next'
-import Navbar from '@/components/Navbar'
-import Footer from '@/components/Footer'
+import { Trophy, Users, DollarSign } from 'lucide-react'
+import Avatar from '@/components/Avatar'
 import { getCurrentPlayer } from '@/lib/session'
+import { fetchLichessProfile } from '@/lib/lichess'
 
-export const metadata: Metadata = {
-  title: 'Your profile: Rokade',
-}
+export const metadata: Metadata = { title: 'Your profile: Rokade' }
 
 export default async function ProfilePage() {
   const player = await getCurrentPlayer()
 
+  if (!player) {
+    return (
+      <div className="mx-auto w-full max-w-sm px-6 py-20 text-center">
+        <h1 className="font-grotesk text-3xl font-semibold tracking-tight text-ink">You&apos;re not logged in</h1>
+        <a
+          href="/api/auth/lichess/login?next=/profile"
+          className="mt-6 inline-block rounded-sm bg-lime px-5 py-3 text-sm font-semibold text-bg transition hover:opacity-90"
+        >
+          Log in with Lichess
+        </a>
+      </div>
+    )
+  }
+
+  const profile = await fetchLichessProfile(player.lichess_username)
+  const memberSince = new Date(player.created_at).toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'short',
+  })
+
   return (
-    <div className="flex min-h-screen flex-col bg-bg">
-      <Navbar />
-      <main className="mx-auto w-full max-w-sm flex-1 px-6 py-20 text-center">
-        {player ? (
-          <>
-            <p className="text-sm text-muted">Logged in as</p>
-            <h1 className="mt-1 font-grotesk text-3xl font-semibold tracking-tight text-ink">
-              {player.lichess_username}
-            </h1>
-            <p className="mt-4 text-sm text-muted">
-              Your Rokade account is linked to this Lichess account. Tournaments, leaderboards and teams are
-              coming soon.
-            </p>
-          </>
-        ) : (
-          <>
-            <h1 className="font-grotesk text-3xl font-semibold tracking-tight text-ink">You&apos;re not logged in</h1>
-            <a
-              href="/api/auth/lichess/login?next=/profile"
-              className="mt-6 inline-block rounded-sm bg-amber px-5 py-3 text-sm font-semibold text-bg transition hover:opacity-90"
-            >
-              Log in with Lichess
-            </a>
-          </>
-        )}
-      </main>
-      <Footer />
+    <div className="mx-auto max-w-2xl px-6 py-10">
+      <div className="flex items-center gap-4">
+        <Avatar username={player.lichess_username} size={56} />
+        <div>
+          <h1 className="font-grotesk text-2xl font-semibold text-ink">{player.lichess_username}</h1>
+          <p className="text-sm text-muted">Member since {memberSince}</p>
+        </div>
+      </div>
+
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-card border border-line bg-panel p-4 text-center">
+          <p className="font-grotesk text-xl font-bold text-lime">{profile?.blitzRating ?? '—'}</p>
+          <p className="mt-1 text-xs text-muted">Blitz rating</p>
+        </div>
+        <div className="rounded-card border border-line bg-panel p-4 text-center">
+          <p className="font-grotesk text-xl font-bold text-ink">0</p>
+          <p className="mt-1 text-xs text-muted">Arenas played</p>
+        </div>
+        <div className="rounded-card border border-line bg-panel p-4 text-center">
+          <p className="font-grotesk text-xl font-bold text-ink">—</p>
+          <p className="mt-1 text-xs text-muted">Best finish</p>
+        </div>
+        <div className="rounded-card border border-line bg-panel p-4 text-center">
+          <p className="font-grotesk text-xl font-bold text-ink">{profile?.gamesPlayed ?? '—'}</p>
+          <p className="mt-1 text-xs text-muted">Lichess games</p>
+        </div>
+      </div>
+
+      <div className="mt-8 rounded-card border border-line bg-panel p-5">
+        <h2 className="flex items-center gap-2 font-grotesk font-semibold text-ink">
+          <Users className="h-4 w-4 text-lime" />
+          Team
+        </h2>
+        <p className="mt-2 text-sm text-muted">Not on a team yet. Team membership ships in Step 4.</p>
+      </div>
+
+      <div className="mt-4 rounded-card border border-line bg-panel p-5">
+        <h2 className="flex items-center gap-2 font-grotesk font-semibold text-ink">
+          <Trophy className="h-4 w-4 text-lime" />
+          Past results
+        </h2>
+        <p className="mt-2 text-sm text-muted">No arenas recorded yet — results ship in Step 3.</p>
+      </div>
+
+      <div className="mt-4 rounded-card border border-line bg-panel p-5">
+        <h2 className="flex items-center gap-2 font-grotesk font-semibold text-ink">
+          <DollarSign className="h-4 w-4 text-lime" />
+          Prize history
+        </h2>
+        <p className="mt-2 text-sm text-muted">No prizes yet — the prize/eligibility system ships in Step 5.</p>
+      </div>
     </div>
   )
 }

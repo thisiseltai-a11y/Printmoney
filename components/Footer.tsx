@@ -11,18 +11,32 @@ export default function Footer() {
             <p>© {new Date().getFullYear()} Rokade. All rights reserved.</p>
           </div>
           <div className="flex gap-6">
-            <Link href="/terms" className="transition hover:text-ink">
-              Terms
+            <Link href="/rules" className="transition hover:text-ink">
+              Rules
             </Link>
-            <Link href="/privacy" className="transition hover:text-ink">
-              Privacy
+            <Link href="/prize-terms" className="transition hover:text-ink">
+              Prize terms
+            </Link>
+            <Link href="/contact" className="transition hover:text-ink">
+              Contact
             </Link>
           </div>
         </div>
-        <p className="mt-4 text-center text-xs text-muted/70 sm:text-left">
-          Rokade is an independent, working brand and is not affiliated with Chess.com, ChessUp, ChessBar, or any
-          other chess platform, brand, or venue.
+        <p className="mt-4 text-center text-xs font-medium text-ink/80 sm:text-left">
+          Free to enter. 18+. Prize rules apply.
         </p>
+        <p className="mt-2 text-center text-xs text-muted/70 sm:text-left">
+          Rokade is an independent, working brand and is not affiliated with Chess.com, ChessUp, ChessBar, Lichess, or
+          any other chess platform, brand, or venue.
+        </p>
+        <div className="mt-3 flex justify-center gap-4 text-xs text-muted/70 sm:justify-start">
+          <Link href="/terms" className="transition hover:text-ink">
+            Terms
+          </Link>
+          <Link href="/privacy" className="transition hover:text-ink">
+            Privacy
+          </Link>
+        </div>
       </div>
     </footer>
   )

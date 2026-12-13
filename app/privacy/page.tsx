@@ -1,6 +1,4 @@
 import type { Metadata } from 'next'
-import Navbar from '@/components/Navbar'
-import Footer from '@/components/Footer'
 
 export const metadata: Metadata = {
   title: 'Rokade Privacy Policy',
@@ -9,8 +7,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPolicy() {
   return (
-    <div className="min-h-screen bg-bg">
-      <Navbar />
+    <div className="bg-bg">
       <main className="mx-auto max-w-2xl px-6 py-16 text-muted">
         <h1 className="font-grotesk text-3xl font-semibold text-ink">Privacy Policy</h1>
         <p className="mt-2 font-mono text-xs text-muted">Last updated {new Date().toLocaleDateString()}</p>
@@ -36,7 +33,6 @@ export default function PrivacyPolicy() {
           <Section title="Contact">Questions about this policy? Reach us at hello@rokadechess.com.</Section>
         </div>
       </main>
-      <Footer />
     </div>
   )
 }

@@ -1,6 +1,10 @@
 import type { Metadata } from 'next'
 import localFont from 'next/font/local'
 import { Analytics } from '@vercel/analytics/next'
+import Navbar from '@/components/Navbar'
+import BottomNav from '@/components/BottomNav'
+import Footer from '@/components/Footer'
+import { getCurrentPlayer } from '@/lib/session'
 import './globals.css'
 
 // Self-hosted (not next/font/google): the build shouldn't depend on reaching
@@ -21,24 +25,33 @@ const inter = localFont({
 })
 
 export const metadata: Metadata = {
-  title: 'Rokade: Chess night is coming to a bar near you',
+  title: 'Rokade: Free weekly chess tournament. Win $25.',
   description:
-    'Rokade is bringing chess nights to bars and kava bars across South Florida. Join the waitlist to find out when a night lands near you.',
-  keywords: 'chess night, chess bar, South Florida chess, Coconut Creek, Coral Springs, Boca Raton, Fort Lauderdale, Pompano Beach, West Palm Beach',
+    'Play on Lichess, climb the leaderboard, bring your team. Rokade runs a free weekly chess arena with a $25 prize for the top eligible player.',
+  keywords: 'Lichess tournament, online chess tournament, weekly chess arena, chess leaderboard, chess teams',
   openGraph: {
-    title: 'Rokade: Chess night is coming to a bar near you',
-    description: 'Chess nights at South Florida bars and kava bars. Join the waitlist.',
+    title: 'Rokade: Free weekly chess tournament. Win $25.',
+    description: 'Play on Lichess, climb the leaderboard, bring your team.',
     type: 'website',
     url: 'https://rokadechess.com',
   },
   metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || 'https://rokadechess.com'),
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const player = await getCurrentPlayer()
+
   return (
     <html lang="en" className={`${grotesk.variable} ${inter.variable}`}>
       <body className="bg-bg font-sans text-ink antialiased">
-        {children}
+        <div className="flex min-h-screen flex-col">
+          <Navbar player={player} />
+          <div className="flex flex-1 flex-col pb-20 sm:pb-0">
+            <main className="flex-1">{children}</main>
+            <Footer />
+          </div>
+        </div>
+        <BottomNav />
         <Analytics />
       </body>
     </html>

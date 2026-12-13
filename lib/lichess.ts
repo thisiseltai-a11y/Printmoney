@@ -77,3 +77,23 @@ export async function fetchLichessAccount(accessToken: string): Promise<LichessA
   const data = await res.json()
   return { id: data.id, username: data.username }
 }
+
+export interface LichessProfile {
+  blitzRating: number | null
+  gamesPlayed: number
+  createdAt: number
+}
+
+// Public, unauthenticated — no token needed. Used to show a real rating on
+// the profile page. Blitz is a placeholder pick for "the" rating until Step
+// 2's tournament config decides the real arena time control.
+export async function fetchLichessProfile(username: string): Promise<LichessProfile | null> {
+  const res = await fetch(`https://lichess.org/api/user/${encodeURIComponent(username)}`)
+  if (!res.ok) return null
+  const data = await res.json()
+  return {
+    blitzRating: data?.perfs?.blitz?.rating ?? null,
+    gamesPlayed: data?.count?.all ?? 0,
+    createdAt: data?.createdAt ?? 0,
+  }
+}
