@@ -96,6 +96,10 @@ alter table arenas add column if not exists winner_username text;
 alter table arenas add column if not exists prize_winner_username text;
 alter table arenas add column if not exists prize_amount_usd integer;
 alter table arenas add column if not exists prize_paid_at timestamptz;
+-- Step 6: usernames an admin has disqualified from this arena's prize (e.g.
+-- after a cheating report), so lib/admin.ts's recompute doesn't just pick
+-- the same person again.
+alter table arenas add column if not exists prize_disqualified_usernames text[] not null default '{}';
 
 -- One row per player's final placement in a finished arena (from Lichess's
 -- GET /api/tournament/{id}/results). `score` is Lichess's own arena-points

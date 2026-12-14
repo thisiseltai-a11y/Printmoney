@@ -10,6 +10,7 @@ export const metadata: Metadata = { title: 'Arena: Rokade' }
 const PRIZE_STATUS_STYLE: Record<string, string> = {
   pending: 'bg-raised text-muted',
   confirmed: 'bg-lime/15 text-lime',
+  paid: 'bg-lime text-bg',
 }
 
 export default async function ArenaPage() {

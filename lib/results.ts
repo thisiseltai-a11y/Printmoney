@@ -138,13 +138,20 @@ export async function getSeasonLeaderboard(limit = 20): Promise<LeaderboardRow[]
     .map(([username, points], i) => ({ rank: i + 1, username, points }))
 }
 
-export type PrizeStatus = 'pending' | 'confirmed' | 'none'
+export type PrizeStatus = 'pending' | 'confirmed' | 'paid' | 'none'
 
 // There's no cheating-report/review tooling yet, so "confirmed" currently
 // just means the review window has elapsed without anything being done
-// about it — not that a human signed off. See config/site.ts.
-export function getPrizeStatus(finishedAt: string, prizeWinnerUsername: string | null): PrizeStatus {
+// about it — not that a human signed off. "Paid" only happens once an admin
+// marks it from /admin (Step 6) — there's no payout automation. See
+// config/site.ts.
+export function getPrizeStatus(
+  finishedAt: string,
+  prizeWinnerUsername: string | null,
+  prizePaidAt: string | null = null
+): PrizeStatus {
   if (!prizeWinnerUsername) return 'none'
+  if (prizePaidAt) return 'paid'
   const ageDays = (Date.now() - new Date(finishedAt).getTime()) / 86_400_000
   return ageDays >= PRIZE_PENDING_REVIEW_DAYS ? 'confirmed' : 'pending'
 }
@@ -165,7 +172,9 @@ export async function getPastArenas(limit = 10): Promise<PastArena[]> {
 
   const { data } = await supabase
     .from('arenas')
-    .select('lichess_id, starts_at, finished_at, players_count, winner_username, prize_winner_username, prize_amount_usd')
+    .select(
+      'lichess_id, starts_at, finished_at, players_count, winner_username, prize_winner_username, prize_amount_usd, prize_paid_at'
+    )
     .not('finished_at', 'is', null)
     .order('starts_at', { ascending: false })
     .limit(limit)
@@ -177,7 +186,7 @@ export async function getPastArenas(limit = 10): Promise<PastArena[]> {
     players: a.players_count ?? 0,
     prizeWinner: a.prize_winner_username,
     prizeAmount: a.prize_amount_usd,
-    prizeStatus: getPrizeStatus(a.finished_at, a.prize_winner_username),
+    prizeStatus: getPrizeStatus(a.finished_at, a.prize_winner_username, a.prize_paid_at),
   }))
 }
 
@@ -193,14 +202,14 @@ export async function getPlayerPrizeHistory(username: string): Promise<PrizeHist
 
   const { data } = await supabase
     .from('arenas')
-    .select('starts_at, finished_at, prize_amount_usd')
+    .select('starts_at, finished_at, prize_amount_usd, prize_paid_at')
     .ilike('prize_winner_username', username)
     .order('starts_at', { ascending: false })
 
   return (data ?? []).map((a) => ({
     week: new Date(a.starts_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }),
     amount: a.prize_amount_usd ?? 0,
-    status: getPrizeStatus(a.finished_at, username),
+    status: getPrizeStatus(a.finished_at, username, a.prize_paid_at),
   }))
 }
 
