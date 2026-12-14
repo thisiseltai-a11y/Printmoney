@@ -14,7 +14,10 @@ export const DISCORD_INVITE_URL =
 export const ARENA_DAY_OF_WEEK = 4 // 0 = Sunday ... 4 = Thursday
 export const ARENA_HOUR_UTC = 1 // 1:00 UTC = 8pm ET (winter)
 export const ARENA_MINUTE_UTC = 0
-export const ARENA_NAME = 'Rokade Weekly Arena'
+// Lichess appends " Arena" to whatever name is given here, so this should
+// NOT already end in "Arena" (that previously produced "Rokade Weekly
+// Arena Arena").
+export const ARENA_NAME = 'Rokade Weekly'
 export const ARENA_CLOCK_TIME_MINUTES = 5 // 5+0 blitz
 export const ARENA_CLOCK_INCREMENT_SECONDS = 0
 export const ARENA_DURATION_MINUTES = 60
