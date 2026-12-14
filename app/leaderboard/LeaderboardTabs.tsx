@@ -4,8 +4,8 @@ import { useState } from 'react'
 import { Crown } from 'lucide-react'
 import Link from 'next/link'
 import Avatar from '@/components/Avatar'
-import { SAMPLE_TEAMS } from '@/lib/sampleData'
 import type { LeaderboardRow } from '@/lib/results'
+import type { TeamSummary } from '@/lib/teams'
 
 type Category = 'solo' | 'teams'
 type Period = 'weekly' | 'season'
@@ -26,14 +26,14 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
 interface Props {
   weekly: LeaderboardRow[]
   season: LeaderboardRow[]
+  teams: TeamSummary[]
 }
 
-export default function LeaderboardTabs({ weekly, season }: Props) {
+export default function LeaderboardTabs({ weekly, season, teams }: Props) {
   const [category, setCategory] = useState<Category>('solo')
   const [period, setPeriod] = useState<Period>('weekly')
 
   const soloRows = period === 'weekly' ? weekly : season
-  const teamRows = [...SAMPLE_TEAMS].sort((a, b) => b.points - a.points)
 
   return (
     <div>
@@ -78,21 +78,27 @@ export default function LeaderboardTabs({ weekly, season }: Props) {
       )}
 
       {category === 'teams' && (
-        <div className="mt-5 overflow-hidden rounded-card border border-line">
-          {teamRows.map((team, i) => (
-            <Link
-              key={team.id}
-              href={`/teams/${team.id}`}
-              className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0 hover:bg-raised"
-            >
-              <span className="w-6 text-sm font-semibold text-muted">{i + 1}</span>
-              {i === 0 ? <Crown className="h-4 w-4 shrink-0 text-lime" /> : <span className="w-4" />}
-              <span className="flex-1 truncate text-sm font-medium text-ink">{team.name}</span>
-              <span className="text-xs text-muted">{team.members.length} members</span>
-              <span className="text-sm font-semibold text-ink">{team.points} pts</span>
-            </Link>
-          ))}
-        </div>
+        <>
+          {teams.length === 0 ? (
+            <p className="mt-5 text-sm text-muted">No teams yet.</p>
+          ) : (
+            <div className="mt-5 overflow-hidden rounded-card border border-line">
+              {teams.map((team, i) => (
+                <Link
+                  key={team.slug}
+                  href={`/teams/${team.slug}`}
+                  className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0 hover:bg-raised"
+                >
+                  <span className="w-6 text-sm font-semibold text-muted">{i + 1}</span>
+                  {i === 0 ? <Crown className="h-4 w-4 shrink-0 text-lime" /> : <span className="w-4" />}
+                  <span className="flex-1 truncate text-sm font-medium text-ink">{team.name}</span>
+                  <span className="text-xs text-muted">{team.memberCount} members</span>
+                  <span className="text-sm font-semibold text-ink">{team.points} pts</span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </>
       )}
     </div>
   )

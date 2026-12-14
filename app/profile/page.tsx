@@ -1,10 +1,12 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { Trophy, Users, DollarSign } from 'lucide-react'
 import Avatar from '@/components/Avatar'
 import { getCurrentPlayer } from '@/lib/session'
 import { fetchLichessProfile } from '@/lib/lichess'
 import { getPuzzleStreak } from '@/lib/puzzleProgress'
 import { getPlayerArenaStats, getPlayerRecentResults } from '@/lib/results'
+import { getPlayerTeam } from '@/lib/teams'
 
 export const metadata: Metadata = { title: 'Your profile: Rokade' }
 
@@ -25,11 +27,12 @@ export default async function ProfilePage() {
     )
   }
 
-  const [profile, puzzleStreak, arenaStats, recentResults] = await Promise.all([
+  const [profile, puzzleStreak, arenaStats, recentResults, team] = await Promise.all([
     fetchLichessProfile(player.lichess_username),
     getPuzzleStreak(player.id),
     getPlayerArenaStats(player.lichess_username),
     getPlayerRecentResults(player.lichess_username),
+    getPlayerTeam(player.id),
   ])
   const memberSince = new Date(player.created_at).toLocaleDateString(undefined, {
     year: 'numeric',
@@ -74,7 +77,23 @@ export default async function ProfilePage() {
           <Users className="h-4 w-4 text-lime" />
           Team
         </h2>
-        <p className="mt-2 text-sm text-muted">Not on a team yet. Team membership ships in Step 4.</p>
+        {team ? (
+          <p className="mt-2 text-sm text-muted">
+            On{' '}
+            <Link href={`/teams/${team.slug}`} className="font-medium text-lime hover:opacity-80">
+              {team.name}
+            </Link>
+            .
+          </p>
+        ) : (
+          <p className="mt-2 text-sm text-muted">
+            Not on a team yet.{' '}
+            <Link href="/teams" className="font-medium text-lime hover:opacity-80">
+              Create or join one
+            </Link>
+            .
+          </p>
+        )}
       </div>
 
       <div className="mt-4 rounded-card border border-line bg-panel p-5">

@@ -105,3 +105,25 @@ create table if not exists arena_results (
 create index if not exists arena_results_arena_idx on arena_results (arena_id, rank);
 create index if not exists arena_results_username_idx on arena_results (lower(lichess_username));
 alter table arena_results enable row level security;
+
+-- Teams (Step 4). One team per player at a time (the unique constraint on
+-- team_members.player_id) — keeps "my team" a single lookup and avoids
+-- splitting one player's arena points across teams.
+create table if not exists teams (
+  id bigint generated always as identity primary key,
+  slug text not null unique,
+  name text not null,
+  created_by bigint references players (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists teams_slug_idx on teams (slug);
+alter table teams enable row level security;
+
+create table if not exists team_members (
+  id bigint generated always as identity primary key,
+  team_id bigint not null references teams (id) on delete cascade,
+  player_id bigint not null references players (id) on delete cascade unique,
+  joined_at timestamptz not null default now()
+);
+create index if not exists team_members_team_idx on team_members (team_id);
+alter table team_members enable row level security;
