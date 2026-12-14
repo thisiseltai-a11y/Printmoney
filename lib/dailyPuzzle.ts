@@ -29,3 +29,25 @@ export async function getDailyPuzzle(): Promise<DailyPuzzleData | null> {
     return null
   }
 }
+
+// A random puzzle, for endless practice after the daily one (the "Next
+// puzzle" button on /puzzle). Same public, unauthenticated Lichess endpoint,
+// but a different puzzle every call, so it's never cached.
+export async function getNextPuzzle(): Promise<DailyPuzzleData | null> {
+  try {
+    const res = await fetch('https://lichess.org/api/puzzle/next', {
+      headers: { 'User-Agent': 'Rokade (rokadechess.com)' },
+      cache: 'no-store',
+    })
+    if (!res.ok) return null
+    const data = await res.json()
+    return {
+      id: data.puzzle.id,
+      fen: data.puzzle.fen,
+      solution: data.puzzle.solution,
+      rating: data.puzzle.rating,
+    }
+  } catch {
+    return null
+  }
+}

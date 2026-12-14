@@ -19,6 +19,12 @@ interface PuzzleBoardProps {
   loggedIn: boolean
   initialSolved: boolean
   initialStreak: number
+  // false for a practice puzzle loaded via "Next puzzle" — only the daily
+  // puzzle counts toward the solve streak, and gets the "come back
+  // tomorrow" messaging.
+  isDaily?: boolean
+  onSolved?: () => void
+  onRevealed?: () => void
 }
 
 function toDests(chess: Chess): Dests {
@@ -50,6 +56,9 @@ export default function PuzzleBoard({
   loggedIn,
   initialSolved,
   initialStreak,
+  isDaily = true,
+  onSolved,
+  onRevealed,
 }: PuzzleBoardProps) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const cgRef = useRef<Api | null>(null)
@@ -88,7 +97,7 @@ export default function PuzzleBoard({
   function finishSolved() {
     setStatusBoth('solved')
     lockBoard()
-    if (loggedIn && !initialSolved) {
+    if (isDaily && loggedIn && !initialSolved) {
       fetch('/api/puzzle/solve', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -100,6 +109,7 @@ export default function PuzzleBoard({
         })
         .catch(() => {})
     }
+    onSolved?.()
   }
 
   function playAutoReply() {
@@ -154,7 +164,10 @@ export default function PuzzleBoard({
     setStatusBoth('revealed')
     lockBoard()
     const playNext = () => {
-      if (indexRef.current >= solution.length) return
+      if (indexRef.current >= solution.length) {
+        onRevealed?.()
+        return
+      }
       const { from, to, promotion } = splitUci(solution[indexRef.current])
       playOnChess(chessRef.current!, from, to, promotion)
       cgRef.current?.move(from, to)
@@ -218,11 +231,17 @@ export default function PuzzleBoard({
         {status === 'solved' && (
           <div className="mt-1">
             <p className="font-grotesk text-xl font-bold text-lime">Solved!</p>
-            <p className="mt-1 text-sm text-muted">Rating {rating} · Come back tomorrow for a new one.</p>
-            {loggedIn ? (
-              streak > 1 && <p className="mt-2 text-sm font-semibold text-lime">{streak}-day solve streak</p>
+            {isDaily ? (
+              <>
+                <p className="mt-1 text-sm text-muted">Rating {rating} · Today&apos;s daily puzzle is done.</p>
+                {loggedIn ? (
+                  streak > 1 && <p className="mt-2 text-sm font-semibold text-lime">{streak}-day solve streak</p>
+                ) : (
+                  <p className="mt-2 text-xs text-muted">Log in with Lichess to save your streak.</p>
+                )}
+              </>
             ) : (
-              <p className="mt-2 text-xs text-muted">Log in with Lichess to save your streak.</p>
+              <p className="mt-1 text-sm text-muted">Rating {rating}</p>
             )}
           </div>
         )}
