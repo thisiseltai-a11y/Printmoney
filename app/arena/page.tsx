@@ -15,7 +15,9 @@ const PRIZE_STATUS_STYLE: Record<string, string> = {
 
 export default async function ArenaPage() {
   const [arenaCard, pastArenas] = await Promise.all([getArenaCardData(), getPastArenas()])
-  const standing = arenaCard.isLive && arenaCard.arena ? (await fetchLichessTournamentInfo(arenaCard.arena.lichessId))?.standing : undefined
+  // Same URL + options as the fetch inside getArenaCardData(), so Next dedupes this
+  // into the same request rather than hitting Lichess twice.
+  const standing = arenaCard.arena ? (await fetchLichessTournamentInfo(arenaCard.arena.lichessId))?.standing : undefined
 
   return (
     <div className="bg-bg">
@@ -29,21 +31,26 @@ export default async function ArenaPage() {
       </div>
       <NextArenaCard {...arenaCard} />
 
-      {standing && standing.length > 0 && (
+      {arenaCard.arena && (
         <section className="mx-auto max-w-3xl px-6 pb-10">
           <h2 className="flex items-center gap-2 font-grotesk text-2xl font-semibold text-ink">
             <Crown className="h-5 w-5 text-lime" />
-            Live standings
+            {arenaCard.isLive ? 'Live standings' : "Who's joined"}
           </h2>
-          <div className="mt-5 overflow-hidden rounded-card border border-line">
-            {standing.slice(0, 10).map((row) => (
-              <div key={row.rank} className="flex items-center gap-3 border-b border-line px-4 py-3 text-sm last:border-b-0">
-                <span className="w-6 font-semibold text-muted">{row.rank}</span>
-                <span className="flex-1 truncate font-medium text-ink">{row.name}</span>
-                <span className="font-semibold text-lime">{row.score} pts</span>
-              </div>
-            ))}
-          </div>
+          {standing && standing.length > 0 ? (
+            <div className="mt-5 overflow-hidden rounded-card border border-line">
+              {standing.slice(0, 10).map((row) => (
+                <div key={row.rank} className="flex items-center gap-3 border-b border-line px-4 py-3 text-sm last:border-b-0">
+                  <span className="w-6 font-semibold text-muted">{row.rank}</span>
+                  <span className="flex-1 truncate font-medium text-ink">{row.name}</span>
+                  <span className="text-xs text-muted">{row.rating}{row.provisional && '?'}</span>
+                  {arenaCard.isLive && <span className="font-semibold text-lime">{row.score} pts</span>}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-5 text-sm text-muted">Nobody&apos;s joined yet — be the first.</p>
+          )}
         </section>
       )}
 

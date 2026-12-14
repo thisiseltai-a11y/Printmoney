@@ -64,11 +64,13 @@ export interface LichessTournamentInfo {
   nbPlayers: number
   isFinished: boolean
   isStarted: boolean
-  standing: { rank: number; name: string; score: number }[]
+  standing: { rank: number; name: string; score: number; rating: number; provisional: boolean }[]
 }
 
 // Public, unauthenticated endpoint — live player count / standings for a
-// tournament, whether it's upcoming, running, or just finished.
+// tournament, whether it's upcoming, running, or just finished. `standing`
+// is populated even before the arena starts (joined players, all at score
+// 0), which is what powers the "who's joined" roster on the Arena page.
 export async function fetchLichessTournamentInfo(lichessId: string): Promise<LichessTournamentInfo | null> {
   try {
     const res = await fetch(`https://lichess.org/api/tournament/${encodeURIComponent(lichessId)}`, {
@@ -81,11 +83,15 @@ export async function fetchLichessTournamentInfo(lichessId: string): Promise<Lic
       nbPlayers: data?.nbPlayers ?? 0,
       isFinished: !!data?.isFinished,
       isStarted: typeof data?.secondsToStart !== 'number',
-      standing: (data?.standing?.players ?? []).map((p: { rank: number; name: string; score: number }) => ({
-        rank: p.rank,
-        name: p.name,
-        score: p.score,
-      })),
+      standing: (data?.standing?.players ?? []).map(
+        (p: { rank: number; name: string; score: number; rating: number; provisional?: boolean }) => ({
+          rank: p.rank,
+          name: p.name,
+          score: p.score,
+          rating: p.rating,
+          provisional: !!p.provisional,
+        })
+      ),
     }
   } catch {
     return null
