@@ -4,6 +4,7 @@ import Avatar from '@/components/Avatar'
 import { getCurrentPlayer } from '@/lib/session'
 import { fetchLichessProfile } from '@/lib/lichess'
 import { getPuzzleStreak } from '@/lib/puzzleProgress'
+import { getPlayerArenaStats, getPlayerRecentResults } from '@/lib/results'
 
 export const metadata: Metadata = { title: 'Your profile: Rokade' }
 
@@ -24,8 +25,12 @@ export default async function ProfilePage() {
     )
   }
 
-  const profile = await fetchLichessProfile(player.lichess_username)
-  const puzzleStreak = await getPuzzleStreak(player.id)
+  const [profile, puzzleStreak, arenaStats, recentResults] = await Promise.all([
+    fetchLichessProfile(player.lichess_username),
+    getPuzzleStreak(player.id),
+    getPlayerArenaStats(player.lichess_username),
+    getPlayerRecentResults(player.lichess_username),
+  ])
   const memberSince = new Date(player.created_at).toLocaleDateString(undefined, {
     year: 'numeric',
     month: 'short',
@@ -47,11 +52,11 @@ export default async function ProfilePage() {
           <p className="mt-1 text-xs text-muted">Blitz rating</p>
         </div>
         <div className="rounded-card border border-line bg-panel p-4 text-center">
-          <p className="font-grotesk text-xl font-bold text-ink">0</p>
+          <p className="font-grotesk text-xl font-bold text-ink">{arenaStats.arenasPlayed}</p>
           <p className="mt-1 text-xs text-muted">Arenas played</p>
         </div>
         <div className="rounded-card border border-line bg-panel p-4 text-center">
-          <p className="font-grotesk text-xl font-bold text-ink">N/A</p>
+          <p className="font-grotesk text-xl font-bold text-ink">{arenaStats.bestFinish ?? 'N/A'}</p>
           <p className="mt-1 text-xs text-muted">Best finish</p>
         </div>
         <div className="rounded-card border border-line bg-panel p-4 text-center">
@@ -77,7 +82,20 @@ export default async function ProfilePage() {
           <Trophy className="h-4 w-4 text-lime" />
           Past results
         </h2>
-        <p className="mt-2 text-sm text-muted">No arenas recorded yet. Results ship in Step 3.</p>
+        {recentResults.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">No arenas recorded yet. Play this week&apos;s arena to show up here.</p>
+        ) : (
+          <div className="mt-3 space-y-2">
+            {recentResults.map((r, i) => (
+              <div key={i} className="flex items-center justify-between text-sm">
+                <span className="text-muted">{r.week}</span>
+                <span className="font-medium text-ink">
+                  Rank {r.rank} of {r.players}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="mt-4 rounded-card border border-line bg-panel p-5">

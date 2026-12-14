@@ -66,10 +66,12 @@ create index if not exists puzzle_solves_player_idx on puzzle_solves (player_id,
 alter table puzzle_solves enable row level security;
 
 -- One row per weekly arena the cron job (lib/arena.ts) creates on Lichess.
--- Just records what was created and when — live status, standings, and
--- player counts are read live from Lichess's own tournament API, not
--- duplicated here. Final results/leaderboard population is Step 3, not this
--- table's job.
+-- Live status/standings while it's running are read live from Lichess's own
+-- tournament API, not duplicated here. Once an arena finishes, the same cron
+-- job (lib/results.ts) fills in finished_at/players_count/winner_username and
+-- snapshots the full final standings into arena_results below — that
+-- snapshot is what powers the leaderboards, since Lichess doesn't keep
+-- cross-tournament history for us.
 create table if not exists arenas (
   id bigint generated always as identity primary key,
   lichess_id text not null unique,
@@ -80,3 +82,26 @@ create table if not exists arenas (
 );
 create index if not exists arenas_starts_at_idx on arenas (starts_at desc);
 alter table arenas enable row level security;
+-- Added after arenas' first version — backfills existing rows with these as
+-- null/not-yet-finished.
+alter table arenas add column if not exists finished_at timestamptz;
+alter table arenas add column if not exists players_count integer;
+alter table arenas add column if not exists winner_username text;
+
+-- One row per player's final placement in a finished arena (from Lichess's
+-- GET /api/tournament/{id}/results). `score` is Lichess's own arena-points
+-- score for that tournament — summed across arenas, it's the season
+-- leaderboard; by itself for the most recent finished arena, it's the
+-- weekly leaderboard.
+create table if not exists arena_results (
+  id bigint generated always as identity primary key,
+  arena_id bigint not null references arenas (id) on delete cascade,
+  lichess_username text not null,
+  rank integer not null,
+  score integer not null,
+  created_at timestamptz not null default now(),
+  unique (arena_id, lichess_username)
+);
+create index if not exists arena_results_arena_idx on arena_results (arena_id, rank);
+create index if not exists arena_results_username_idx on arena_results (lower(lichess_username));
+alter table arena_results enable row level security;

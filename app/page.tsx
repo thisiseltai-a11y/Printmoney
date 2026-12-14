@@ -6,6 +6,7 @@ import TeamsPreview from '@/components/home/TeamsPreview'
 import DiscordCard from '@/components/home/DiscordCard'
 import { getCurrentPlayer } from '@/lib/session'
 import { getArenaCardData } from '@/lib/arena'
+import { getWeeklyLeaderboard } from '@/lib/results'
 
 export default async function HomePage({
   searchParams,
@@ -13,7 +14,7 @@ export default async function HomePage({
   searchParams: { login_error?: string }
 }) {
   const player = await getCurrentPlayer()
-  const arenaCard = await getArenaCardData()
+  const [arenaCard, weekly] = await Promise.all([getArenaCardData(), getWeeklyLeaderboard(5)])
 
   return (
     <div className="bg-bg">
@@ -24,7 +25,7 @@ export default async function HomePage({
       )}
       <Hero player={player} />
       <NextArenaCard {...arenaCard} />
-      <LeaderboardPreview player={player} />
+      <LeaderboardPreview player={player} weekly={weekly} />
       <DailyPuzzle />
       <TeamsPreview />
       <DiscordCard />

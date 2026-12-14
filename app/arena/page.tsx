@@ -1,18 +1,13 @@
 import type { Metadata } from 'next'
 import { Trophy, Crown } from 'lucide-react'
 import NextArenaCard from '@/components/home/NextArenaCard'
-import { SAMPLE_PAST_ARENAS } from '@/lib/sampleData'
 import { getArenaCardData, fetchLichessTournamentInfo } from '@/lib/arena'
+import { getPastArenas } from '@/lib/results'
 
 export const metadata: Metadata = { title: 'Arena: Rokade' }
 
-const STATUS_STYLE: Record<string, string> = {
-  pending: 'bg-raised text-muted',
-  confirmed: 'bg-lime/15 text-lime',
-}
-
 export default async function ArenaPage() {
-  const arenaCard = await getArenaCardData()
+  const [arenaCard, pastArenas] = await Promise.all([getArenaCardData(), getPastArenas()])
   const standing = arenaCard.isLive && arenaCard.arena ? (await fetchLichessTournamentInfo(arenaCard.arena.lichessId))?.standing : undefined
 
   return (
@@ -50,43 +45,39 @@ export default async function ArenaPage() {
           <Trophy className="h-5 w-5 text-lime" />
           Past results
         </h2>
-        <div className="mt-5 overflow-hidden rounded-card border border-line">
-          <div className="hidden grid-cols-4 gap-2 border-b border-line bg-raised px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted sm:grid">
-            <span>Week</span>
-            <span>Winner</span>
-            <span>Players</span>
-            <span>Prize</span>
-          </div>
-          {SAMPLE_PAST_ARENAS.map((arena) => (
-            <div key={arena.week} className="border-b border-line px-4 py-3 text-sm last:border-b-0">
-              {/* Mobile: compact two-line card. Desktop: a proper 4-column row. */}
-              <div className="sm:hidden">
-                <div className="flex items-center justify-between">
+        {pastArenas.length === 0 ? (
+          <p className="mt-5 text-sm text-muted">No finished arenas yet. Check back after this week&apos;s arena.</p>
+        ) : (
+          <div className="mt-5 overflow-hidden rounded-card border border-line">
+            <div className="hidden grid-cols-3 gap-2 border-b border-line bg-raised px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted sm:grid">
+              <span>Week</span>
+              <span>Winner</span>
+              <span>Players</span>
+            </div>
+            {pastArenas.map((arena) => (
+              <a
+                key={arena.lichessId}
+                href={`https://lichess.org/tournament/${arena.lichessId}`}
+                target="_blank"
+                rel="noreferrer"
+                className="block border-b border-line px-4 py-3 text-sm last:border-b-0 hover:bg-raised"
+              >
+                {/* Mobile: compact two-line card. Desktop: a proper 3-column row. */}
+                <div className="flex items-center justify-between sm:hidden">
                   <span className="text-muted">{arena.week}</span>
-                  <span
-                    className={`w-fit rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${STATUS_STYLE[arena.prizeStatus]}`}
-                  >
-                    {arena.prizeStatus}
-                  </span>
-                </div>
-                <div className="mt-1 flex items-center justify-between">
-                  <span className="truncate font-medium text-ink">{arena.winner}</span>
                   <span className="text-xs text-muted">{arena.players} players</span>
                 </div>
-              </div>
-              <div className="hidden sm:grid sm:grid-cols-4 sm:items-center sm:gap-2">
-                <span className="text-muted">{arena.week}</span>
-                <span className="truncate font-medium text-ink">{arena.winner}</span>
-                <span className="text-muted">{arena.players}</span>
-                <span
-                  className={`w-fit rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${STATUS_STYLE[arena.prizeStatus]}`}
-                >
-                  {arena.prizeStatus}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
+                <div className="truncate font-medium text-ink sm:hidden">{arena.winner ?? 'No finishers'}</div>
+                <div className="hidden sm:grid sm:grid-cols-3 sm:items-center sm:gap-2">
+                  <span className="text-muted">{arena.week}</span>
+                  <span className="truncate font-medium text-ink">{arena.winner ?? 'No finishers'}</span>
+                  <span className="text-muted">{arena.players}</span>
+                </div>
+              </a>
+            ))}
+          </div>
+        )}
+        <p className="mt-3 text-xs text-muted">Prize payouts aren&apos;t tracked yet — that ships in Step 5.</p>
       </section>
     </div>
   )

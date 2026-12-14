@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createArenaIfNeeded } from '@/lib/arena'
+import { recordResultsIfNeeded } from '@/lib/results'
 
 // Without this, Next can statically optimize/cache this route at build time
 // and serve that same cached response on every cron invocation forever,
@@ -16,6 +17,11 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   }
 
-  const result = await createArenaIfNeeded()
-  return NextResponse.json(result)
+  // Order matters only in that recording results first would be pointless —
+  // creation only acts when nothing's upcoming, and results-recording only
+  // acts on arenas already past their end time, so there's no interaction
+  // between the two either way.
+  const created = await createArenaIfNeeded()
+  const results = await recordResultsIfNeeded()
+  return NextResponse.json({ created, results })
 }
