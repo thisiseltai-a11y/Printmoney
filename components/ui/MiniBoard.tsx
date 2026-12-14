@@ -36,6 +36,7 @@ export default function MiniBoard({ fen, className }: { fen: string; className?:
   return (
     <div
       className={`relative aspect-square select-none overflow-hidden rounded-card border border-line shadow-card ${className ?? ''}`}
+      style={{ containerType: 'inline-size' }}
     >
       <div className="grid h-full w-full grid-cols-8 grid-rows-8">
         {Array.from({ length: 64 }).map((_, i) => {
@@ -53,7 +54,11 @@ export default function MiniBoard({ fen, className }: { fen: string; className?:
               {piece && (
                 <span
                   style={{
-                    fontSize: 'min(6vw, 1.8rem)',
+                    // Sized off the board's own width (container query units), not
+                    // the viewport — this board can render much smaller than the
+                    // viewport (e.g. the homepage preview card), and vw units made
+                    // pieces oversized and clipped by the rounded corners there.
+                    fontSize: 'min(9cqw, 1.8rem)',
                     lineHeight: 1,
                     color: piece.color === 'w' ? '#FAF7EF' : '#17120D',
                     textShadow:
