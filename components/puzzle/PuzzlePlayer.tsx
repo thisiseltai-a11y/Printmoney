@@ -1,7 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import PuzzleBoard from './PuzzleBoard'
+
+// How long to let "Good job!" (or "Solution shown.") sit on screen before
+// automatically pulling in the next puzzle.
+const AUTO_ADVANCE_DELAY_MS = 1400
 
 interface Puzzle {
   id: string
@@ -34,9 +38,13 @@ export default function PuzzlePlayer({
 }: PuzzlePlayerProps) {
   const [puzzle, setPuzzle] = useState<Puzzle>({ id: puzzleId, fen, solution, rating })
   const [isDaily, setIsDaily] = useState(true)
-  const [canLoadNext, setCanLoadNext] = useState(initialSolved)
   const [loadingNext, setLoadingNext] = useState(false)
   const [loadError, setLoadError] = useState(false)
+  const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => () => {
+    if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current)
+  }, [])
 
   async function loadNext() {
     setLoadingNext(true)
@@ -47,13 +55,25 @@ export default function PuzzlePlayer({
       const data = await res.json()
       setPuzzle({ id: data.id, fen: data.fen, solution: data.solution, rating: data.rating })
       setIsDaily(false)
-      setCanLoadNext(false)
     } catch {
       setLoadError(true)
     } finally {
       setLoadingNext(false)
     }
   }
+
+  function scheduleNext() {
+    if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current)
+    advanceTimerRef.current = setTimeout(loadNext, AUTO_ADVANCE_DELAY_MS)
+  }
+
+  // Reloading the page after already solving today's daily puzzle lands
+  // straight in "solved" — move on to practice puzzles automatically here too.
+  useEffect(() => {
+    if (initialSolved) scheduleNext()
+    // Only ever relevant for the very first puzzle shown.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   return (
     <div>
@@ -67,21 +87,21 @@ export default function PuzzlePlayer({
         initialSolved={isDaily ? initialSolved : false}
         initialStreak={initialStreak}
         isDaily={isDaily}
-        onSolved={() => setCanLoadNext(true)}
-        onRevealed={() => setCanLoadNext(true)}
+        onSolved={scheduleNext}
+        onRevealed={scheduleNext}
       />
 
-      {canLoadNext && (
+      {loadingNext && <p className="mt-4 text-center text-xs text-muted">Loading next puzzle…</p>}
+      {loadError && (
         <div className="mt-4 text-center">
+          <p className="text-xs text-red-400">Couldn&apos;t load a new puzzle.</p>
           <button
             type="button"
             onClick={loadNext}
-            disabled={loadingNext}
-            className="rounded-sm bg-lime px-5 py-2.5 text-sm font-semibold text-bg transition hover:opacity-90 disabled:opacity-50"
+            className="mt-2 rounded-sm border border-line px-4 py-2 text-xs font-semibold text-ink transition hover:border-lime hover:text-lime"
           >
-            {loadingNext ? 'Loading…' : 'Next puzzle →'}
+            Try again
           </button>
-          {loadError && <p className="mt-2 text-xs text-red-400">Couldn&apos;t load a new puzzle. Try again.</p>}
         </div>
       )}
     </div>

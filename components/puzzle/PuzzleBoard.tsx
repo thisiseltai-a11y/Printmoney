@@ -230,10 +230,10 @@ export default function PuzzleBoard({
 
         {status === 'solved' && (
           <div className="mt-1">
-            <p className="font-grotesk text-xl font-bold text-lime">Solved!</p>
+            <p className="font-grotesk text-xl font-bold text-lime">Good job!</p>
             {isDaily ? (
               <>
-                <p className="mt-1 text-sm text-muted">Rating {rating} · Today&apos;s daily puzzle is done.</p>
+                <p className="mt-1 text-sm text-muted">Rating {rating}</p>
                 {loggedIn ? (
                   streak > 1 && <p className="mt-2 text-sm font-semibold text-lime">{streak}-day solve streak</p>
                 ) : (
