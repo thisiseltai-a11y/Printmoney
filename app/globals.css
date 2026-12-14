@@ -55,6 +55,50 @@ body {
   background-size: 25% 25%;
 }
 
+/* The move-dest/last-move/selected/check square highlights chessground relies
+   on live only in its bundled board-theme CSS (e.g. chessground.brown.css),
+   which we don't import since it also carries its own board background image
+   that would fight the wood-tone checkerboard above. So the highlight rules
+   are reproduced here on their own (same values as chessground's brown theme). */
+.puzzle-board-wrap cg-board square.move-dest {
+  background: radial-gradient(rgba(20, 85, 30, 0.5) 22%, #208530 0, rgba(0, 0, 0, 0.3) 0, rgba(0, 0, 0, 0) 0);
+}
+.puzzle-board-wrap cg-board square.premove-dest {
+  background: radial-gradient(rgba(20, 30, 85, 0.5) 22%, #203085 0, rgba(0, 0, 0, 0.3) 0, rgba(0, 0, 0, 0) 0);
+}
+.puzzle-board-wrap cg-board square.oc.move-dest {
+  background: radial-gradient(transparent 0%, transparent 80%, rgba(20, 85, 0, 0.3) 80%);
+}
+.puzzle-board-wrap cg-board square.oc.premove-dest {
+  background: radial-gradient(transparent 0%, transparent 80%, rgba(20, 30, 85, 0.2) 80%);
+}
+.puzzle-board-wrap cg-board square.move-dest:hover,
+.puzzle-board-wrap cg-board square.move-dest.hover {
+  background: rgba(20, 85, 30, 0.3);
+}
+.puzzle-board-wrap cg-board square.premove-dest:hover,
+.puzzle-board-wrap cg-board square.premove-dest.hover {
+  background: rgba(20, 30, 85, 0.2);
+}
+.puzzle-board-wrap cg-board square.last-move {
+  background-color: rgba(155, 199, 0, 0.41);
+}
+.puzzle-board-wrap cg-board square.selected {
+  background-color: rgba(20, 85, 30, 0.5);
+}
+.puzzle-board-wrap cg-board square.check {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 0, 0, 1) 0%,
+    rgba(231, 0, 0, 1) 25%,
+    rgba(169, 0, 0, 0) 89%,
+    rgba(158, 0, 0, 0) 100%
+  );
+}
+.puzzle-board-wrap cg-board square.current-premove {
+  background-color: rgba(20, 30, 85, 0.5);
+}
+
 @keyframes puzzle-shake {
   10%, 90% { transform: translateX(-1px); }
   20%, 80% { transform: translateX(2px); }
