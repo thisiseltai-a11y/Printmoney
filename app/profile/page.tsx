@@ -5,7 +5,7 @@ import Avatar from '@/components/Avatar'
 import { getCurrentPlayer } from '@/lib/session'
 import { fetchLichessProfile } from '@/lib/lichess'
 import { getPuzzleStreak } from '@/lib/puzzleProgress'
-import { getPlayerArenaStats, getPlayerRecentResults } from '@/lib/results'
+import { getPlayerArenaStats, getPlayerRecentResults, getPlayerPrizeHistory } from '@/lib/results'
 import { getPlayerTeam } from '@/lib/teams'
 
 export const metadata: Metadata = { title: 'Your profile: Rokade' }
@@ -27,12 +27,13 @@ export default async function ProfilePage() {
     )
   }
 
-  const [profile, puzzleStreak, arenaStats, recentResults, team] = await Promise.all([
+  const [profile, puzzleStreak, arenaStats, recentResults, team, prizeHistory] = await Promise.all([
     fetchLichessProfile(player.lichess_username),
     getPuzzleStreak(player.id),
     getPlayerArenaStats(player.lichess_username),
     getPlayerRecentResults(player.lichess_username),
     getPlayerTeam(player.id),
+    getPlayerPrizeHistory(player.lichess_username),
   ])
   const memberSince = new Date(player.created_at).toLocaleDateString(undefined, {
     year: 'numeric',
@@ -122,7 +123,20 @@ export default async function ProfilePage() {
           <DollarSign className="h-4 w-4 text-lime" />
           Prize history
         </h2>
-        <p className="mt-2 text-sm text-muted">No prizes yet. The prize/eligibility system ships in Step 5.</p>
+        {prizeHistory.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">No prizes yet.</p>
+        ) : (
+          <div className="mt-3 space-y-2">
+            {prizeHistory.map((p, i) => (
+              <div key={i} className="flex items-center justify-between text-sm">
+                <span className="text-muted">{p.week}</span>
+                <span className="font-medium text-ink">
+                  ${p.amount} · <span className="capitalize">{p.status}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )

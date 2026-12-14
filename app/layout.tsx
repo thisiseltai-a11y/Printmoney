@@ -5,6 +5,7 @@ import Navbar from '@/components/Navbar'
 import BottomNav from '@/components/BottomNav'
 import Footer from '@/components/Footer'
 import { getCurrentPlayer } from '@/lib/session'
+import { PRIZE_AMOUNT_USD } from '@/config/site'
 import './globals.css'
 
 // Self-hosted (not next/font/google): the build shouldn't depend on reaching
@@ -25,12 +26,11 @@ const inter = localFont({
 })
 
 export const metadata: Metadata = {
-  title: 'Rokade: Free weekly chess tournament. Win $25.',
-  description:
-    'Play on Lichess, climb the leaderboard, bring your team. Rokade runs a free weekly chess arena with a $25 prize for the top eligible player.',
+  title: `Rokade: Free weekly chess tournament. Win $${PRIZE_AMOUNT_USD}.`,
+  description: `Play on Lichess, climb the leaderboard, bring your team. Rokade runs a free weekly chess arena with a $${PRIZE_AMOUNT_USD} prize for the top eligible player.`,
   keywords: 'Lichess tournament, online chess tournament, weekly chess arena, chess leaderboard, chess teams',
   openGraph: {
-    title: 'Rokade: Free weekly chess tournament. Win $25.',
+    title: `Rokade: Free weekly chess tournament. Win $${PRIZE_AMOUNT_USD}.`,
     description: 'Play on Lichess, climb the leaderboard, bring your team.',
     type: 'website',
     url: 'https://rokadechess.com',

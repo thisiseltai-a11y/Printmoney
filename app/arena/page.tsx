@@ -3,8 +3,14 @@ import { Trophy, Crown } from 'lucide-react'
 import NextArenaCard from '@/components/home/NextArenaCard'
 import { getArenaCardData, fetchLichessTournamentInfo } from '@/lib/arena'
 import { getPastArenas } from '@/lib/results'
+import { PRIZE_PENDING_REVIEW_DAYS } from '@/config/site'
 
 export const metadata: Metadata = { title: 'Arena: Rokade' }
+
+const PRIZE_STATUS_STYLE: Record<string, string> = {
+  pending: 'bg-raised text-muted',
+  confirmed: 'bg-lime/15 text-lime',
+}
 
 export default async function ArenaPage() {
   const [arenaCard, pastArenas] = await Promise.all([getArenaCardData(), getPastArenas()])
@@ -49,10 +55,11 @@ export default async function ArenaPage() {
           <p className="mt-5 text-sm text-muted">No finished arenas yet. Check back after this week&apos;s arena.</p>
         ) : (
           <div className="mt-5 overflow-hidden rounded-card border border-line">
-            <div className="hidden grid-cols-3 gap-2 border-b border-line bg-raised px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted sm:grid">
+            <div className="hidden grid-cols-4 gap-2 border-b border-line bg-raised px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted sm:grid">
               <span>Week</span>
               <span>Winner</span>
               <span>Players</span>
+              <span>Prize</span>
             </div>
             {pastArenas.map((arena) => (
               <a
@@ -62,22 +69,57 @@ export default async function ArenaPage() {
                 rel="noreferrer"
                 className="block border-b border-line px-4 py-3 text-sm last:border-b-0 hover:bg-raised"
               >
-                {/* Mobile: compact two-line card. Desktop: a proper 3-column row. */}
-                <div className="flex items-center justify-between sm:hidden">
-                  <span className="text-muted">{arena.week}</span>
-                  <span className="text-xs text-muted">{arena.players} players</span>
+                {/* Mobile: compact stacked card. Desktop: a proper 4-column row. */}
+                <div className="sm:hidden">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted">{arena.week}</span>
+                    {arena.prizeStatus !== 'none' && (
+                      <span className={`w-fit rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${PRIZE_STATUS_STYLE[arena.prizeStatus]}`}>
+                        {arena.prizeStatus}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-1 flex items-center justify-between">
+                    <span className="truncate font-medium text-ink">{arena.winner ?? 'No finishers'}</span>
+                    <span className="text-xs text-muted">{arena.players} players</span>
+                  </div>
+                  {arena.prizeWinner && (
+                    <p className="mt-1 text-xs text-muted">
+                      ${arena.prizeAmount} to{' '}
+                      {arena.prizeWinner === arena.winner ? 'the winner' : arena.prizeWinner}
+                    </p>
+                  )}
                 </div>
-                <div className="truncate font-medium text-ink sm:hidden">{arena.winner ?? 'No finishers'}</div>
-                <div className="hidden sm:grid sm:grid-cols-3 sm:items-center sm:gap-2">
+                <div className="hidden sm:grid sm:grid-cols-4 sm:items-center sm:gap-2">
                   <span className="text-muted">{arena.week}</span>
                   <span className="truncate font-medium text-ink">{arena.winner ?? 'No finishers'}</span>
                   <span className="text-muted">{arena.players}</span>
+                  {arena.prizeWinner ? (
+                    <span className="flex items-center gap-2">
+                      <span className="truncate text-ink">
+                        ${arena.prizeAmount}
+                        {arena.prizeWinner !== arena.winner && ` → ${arena.prizeWinner}`}
+                      </span>
+                      <span className={`w-fit rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${PRIZE_STATUS_STYLE[arena.prizeStatus]}`}>
+                        {arena.prizeStatus}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="text-xs text-muted">No eligible winner</span>
+                  )}
                 </div>
               </a>
             ))}
           </div>
         )}
-        <p className="mt-3 text-xs text-muted">Prize payouts aren&apos;t tracked yet — that ships in Step 5.</p>
+        <p className="mt-3 text-xs text-muted">
+          &quot;Confirmed&quot; means the {PRIZE_PENDING_REVIEW_DAYS}-day review window has passed, not that payment was
+          sent — payouts are handled manually. See{' '}
+          <a href="/prize-terms" className="underline hover:text-ink">
+            prize terms
+          </a>
+          .
+        </p>
       </section>
     </div>
   )

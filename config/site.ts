@@ -22,3 +22,20 @@ export const ARENA_CLOCK_TIME_MINUTES = 5 // 5+0 blitz
 export const ARENA_CLOCK_INCREMENT_SECONDS = 0
 export const ARENA_DURATION_MINUTES = 60
 export const ARENA_RATED = true
+
+// Step 5: weekly prize + eligibility. Matches /rules and /prize-terms, which
+// should be edited together with these if the numbers change.
+export const PRIZE_AMOUNT_USD = 25
+// Anti-abuse minimums checked against the winner's public Lichess profile
+// (lib/eligibility.ts) — not a skill bar, just enough to filter out
+// same-week throwaway accounts. If the top finisher doesn't clear these, the
+// next-highest finisher who does becomes the prize winner instead.
+export const PRIZE_MIN_ACCOUNT_AGE_DAYS = 14
+export const PRIZE_MIN_RATED_GAMES = 10
+// How long a newly-picked prize winner stays "pending" before the site shows
+// them as "confirmed". There's no cheating-report/review tooling yet (that's
+// explicitly "coming soon" on /rules), so this window elapsing is currently
+// the only thing "confirmed" means — it does not imply a human reviewed
+// anything. 18+ and the actual payout itself are handled manually by whoever
+// contacts the winner, not by anything on the site.
+export const PRIZE_PENDING_REVIEW_DAYS = 7

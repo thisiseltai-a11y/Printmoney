@@ -87,6 +87,15 @@ alter table arenas enable row level security;
 alter table arenas add column if not exists finished_at timestamptz;
 alter table arenas add column if not exists players_count integer;
 alter table arenas add column if not exists winner_username text;
+-- Step 5: winner_username above is just the top Lichess score. The prize
+-- winner can differ if the top finisher doesn't clear lib/eligibility.ts's
+-- checks (account age, rated games, ToS standing) — prize_winner_username is
+-- the highest-ranked finisher who does. prize_paid_at stays null until
+-- someone actually sends the money (there's no payout automation, and no
+-- admin UI yet to set it from — Step 6).
+alter table arenas add column if not exists prize_winner_username text;
+alter table arenas add column if not exists prize_amount_usd integer;
+alter table arenas add column if not exists prize_paid_at timestamptz;
 
 -- One row per player's final placement in a finished arena (from Lichess's
 -- GET /api/tournament/{id}/results). `score` is Lichess's own arena-points
