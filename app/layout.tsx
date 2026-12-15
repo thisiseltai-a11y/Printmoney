@@ -1,9 +1,12 @@
 import type { Metadata } from 'next'
+import { Suspense } from 'react'
 import localFont from 'next/font/local'
 import { Analytics } from '@vercel/analytics/next'
 import Navbar from '@/components/Navbar'
 import BottomNav from '@/components/BottomNav'
 import Footer from '@/components/Footer'
+import MetaPixel from '@/components/MetaPixel'
+import ConversionTracker from '@/components/ConversionTracker'
 import { getCurrentPlayer } from '@/lib/session'
 import { PRIZE_AMOUNT_USD } from '@/config/site'
 import './globals.css'
@@ -53,6 +56,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </div>
         <BottomNav />
         <Analytics />
+        <MetaPixel />
+        <Suspense fallback={null}>
+          <ConversionTracker />
+        </Suspense>
       </body>
     </html>
   )

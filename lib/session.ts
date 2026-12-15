@@ -57,11 +57,19 @@ export async function getCurrentPlayer(): Promise<Player | null> {
   return (player as Player) || null
 }
 
+export interface UpsertPlayerResult {
+  player: Player
+  // True only the very first time this Lichess account ever logs in —
+  // lets callers fire a one-time "real signup" conversion event without
+  // double-counting every subsequent login as a new conversion.
+  isNew: boolean
+}
+
 export async function upsertPlayerByLichessId(
   lichessId: string,
   lichessUsername: string,
   token: { accessToken: string; expiresAt: string }
-): Promise<Player> {
+): Promise<UpsertPlayerResult> {
   const supabase = getSupabase()
   const tokenFields = { lichess_access_token: token.accessToken, lichess_token_expires_at: token.expiresAt }
   const { data: existing } = await supabase.from('players').select('*').eq('lichess_id', lichessId).maybeSingle()
@@ -70,7 +78,7 @@ export async function upsertPlayerByLichessId(
       .from('players')
       .update({ lichess_username: lichessUsername, ...tokenFields })
       .eq('id', existing.id)
-    return { ...existing, lichess_username: lichessUsername, ...tokenFields } as Player
+    return { player: { ...existing, lichess_username: lichessUsername, ...tokenFields } as Player, isNew: false }
   }
   const { data, error } = await supabase
     .from('players')
@@ -78,5 +86,5 @@ export async function upsertPlayerByLichessId(
     .select()
     .single()
   if (error) throw error
-  return data as Player
+  return { player: data as Player, isNew: true }
 }

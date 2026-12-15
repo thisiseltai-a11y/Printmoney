@@ -25,10 +25,15 @@ export async function GET(req: NextRequest) {
   try {
     const token = await exchangeCodeForToken(code, codeVerifier)
     const account = await fetchLichessAccount(token.accessToken)
-    const player = await upsertPlayerByLichessId(account.id, account.username, token)
+    const { player, isNew } = await upsertPlayerByLichessId(account.id, account.username, token)
     const sessionToken = await createSession(player.id)
 
-    const res = NextResponse.redirect(new URL(next, url))
+    const redirectUrl = new URL(next, url)
+    // Flags a genuinely new account (not a returning login) so the client can
+    // fire a one-time ad-conversion event — see components/ConversionTracker.tsx.
+    if (isNew) redirectUrl.searchParams.set('new_signup', '1')
+
+    const res = NextResponse.redirect(redirectUrl)
     res.cookies.delete('lichess_pkce_verifier')
     res.cookies.delete('lichess_oauth_state')
     res.cookies.delete('lichess_oauth_next')

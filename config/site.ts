@@ -4,6 +4,11 @@
 export const DISCORD_INVITE_URL =
   process.env.NEXT_PUBLIC_DISCORD_INVITE_URL || 'https://discord.gg/your-invite-here'
 
+// Meta/Facebook Pixel — ad-conversion tracking. Blank disables it entirely
+// (components/MetaPixel.tsx renders nothing without an ID), so this is safe
+// to leave unset in any environment that doesn't need it.
+export const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID || ''
+
 // Step 2: the weekly arena's day/time/time-control. Edit these to change the
 // schedule — lib/arena.ts's cron job reads them to decide when to create the
 // next Lichess arena and with what settings. Day/hour are in UTC so the
