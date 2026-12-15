@@ -28,6 +28,13 @@ export default async function ArenaPage() {
             ? 'This week’s arena is live right now.'
             : 'No arena is running right now. Here’s the upcoming one.'}
         </p>
+        {!arenaCard.isLive && (
+          <p className="mt-1 text-sm">
+            <a href="/puzzle" className="font-semibold text-lime hover:underline">
+              Warm up with today&apos;s puzzle →
+            </a>
+          </p>
+        )}
       </div>
       <NextArenaCard {...arenaCard} />
 

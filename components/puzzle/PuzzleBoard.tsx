@@ -244,6 +244,13 @@ export default function PuzzleBoard({
               ) : (
                 <p className="mt-2 text-xs text-muted">Log in with Lichess to save your streak.</p>
               ))}
+            {isDaily && (
+              <p className="mt-3 text-sm">
+                <a href="/arena" className="font-semibold text-lime hover:underline">
+                  This week&apos;s arena →
+                </a>
+              </p>
+            )}
           </div>
         )}
 
