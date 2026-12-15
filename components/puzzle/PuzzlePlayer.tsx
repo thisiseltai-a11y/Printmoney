@@ -43,7 +43,13 @@ export default function PuzzlePlayer({
   const [loadError, setLoadError] = useState(false)
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // The outcome of the puzzle currently on screen, reported to Lichess (for a
-  // personalized rating update) the moment we fetch the next one.
+  // personalized rating update) the moment we fetch the next one. Only ever
+  // set for a practice puzzle — its id came from Lichess's own personalized
+  // queue (api/puzzle/batch/mix), so Lichess recognizes it as one it issued.
+  // The daily puzzle's id comes from a separate, unauthenticated endpoint
+  // (api/puzzle/daily) that has nothing to do with that queue, so its result
+  // is never submitted there — the first practice fetch is a clean, resultless
+  // GET instead. (Its solve is already tracked by Rokade's own streak system.)
   const pendingResultRef = useRef<{ id: string; win: boolean } | null>(null)
 
   useEffect(() => () => {
@@ -74,7 +80,7 @@ export default function PuzzlePlayer({
   }
 
   function scheduleNext(win: boolean) {
-    pendingResultRef.current = { id: puzzle.id, win }
+    if (!isDaily) pendingResultRef.current = { id: puzzle.id, win }
     if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current)
     advanceTimerRef.current = setTimeout(loadNext, AUTO_ADVANCE_DELAY_MS)
   }
