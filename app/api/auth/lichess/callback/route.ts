@@ -23,9 +23,9 @@ export async function GET(req: NextRequest) {
   if (state !== expectedState) return fail('Login state mismatch. Try again.')
 
   try {
-    const accessToken = await exchangeCodeForToken(code, codeVerifier)
-    const account = await fetchLichessAccount(accessToken)
-    const player = await upsertPlayerByLichessId(account.id, account.username)
+    const token = await exchangeCodeForToken(code, codeVerifier)
+    const account = await fetchLichessAccount(token.accessToken)
+    const player = await upsertPlayerByLichessId(account.id, account.username, token)
     const sessionToken = await createSession(player.id)
 
     const res = NextResponse.redirect(new URL(next, url))

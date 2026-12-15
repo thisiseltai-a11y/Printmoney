@@ -23,6 +23,9 @@ interface PuzzleBoardProps {
   // puzzle counts toward the solve streak, and gets the "come back
   // tomorrow" messaging.
   isDaily?: boolean
+  // The player's real Lichess puzzle rating, once known (after the first
+  // personalized fetch) — null for logged-out players, or until then.
+  yourRating?: number | null
   onSolved?: () => void
   onRevealed?: () => void
 }
@@ -57,6 +60,7 @@ export default function PuzzleBoard({
   initialSolved,
   initialStreak,
   isDaily = true,
+  yourRating = null,
   onSolved,
   onRevealed,
 }: PuzzleBoardProps) {
@@ -220,7 +224,10 @@ export default function PuzzleBoard({
       </div>
 
       <div className="mt-5 text-center">
-        <p className="text-sm text-muted">Puzzle rating {rating}</p>
+        <p className="text-sm text-muted">
+          Puzzle rating {rating}
+          {yourRating != null && <> · Your rating {yourRating}</>}
+        </p>
 
         {status === 'playing' && <p className="mt-1 text-ink">Find the best move for the side to move.</p>}
 
@@ -231,18 +238,12 @@ export default function PuzzleBoard({
         {status === 'solved' && (
           <div className="mt-1">
             <p className="font-grotesk text-xl font-bold text-lime">Good job!</p>
-            {isDaily ? (
-              <>
-                <p className="mt-1 text-sm text-muted">Rating {rating}</p>
-                {loggedIn ? (
-                  streak > 1 && <p className="mt-2 text-sm font-semibold text-lime">{streak}-day solve streak</p>
-                ) : (
-                  <p className="mt-2 text-xs text-muted">Log in with Lichess to save your streak.</p>
-                )}
-              </>
-            ) : (
-              <p className="mt-1 text-sm text-muted">Rating {rating}</p>
-            )}
+            {isDaily &&
+              (loggedIn ? (
+                streak > 1 && <p className="mt-2 text-sm font-semibold text-lime">{streak}-day solve streak</p>
+              ) : (
+                <p className="mt-2 text-xs text-muted">Log in with Lichess to save your streak.</p>
+              ))}
           </div>
         )}
 

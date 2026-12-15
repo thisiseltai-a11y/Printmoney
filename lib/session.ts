@@ -10,6 +10,17 @@ export interface Player {
   lichess_id: string
   lichess_username: string
   created_at: string
+  lichess_access_token: string | null
+  lichess_token_expires_at: string | null
+}
+
+// A still-valid access token to call Lichess's personalized puzzle API on
+// the player's behalf, or null if they've never logged in since that scope
+// was added, or their token has expired (no refresh-token flow for these
+// unregistered public clients — they'll pick one up again next login).
+export function validLichessToken(player: Player): string | null {
+  if (!player.lichess_access_token || !player.lichess_token_expires_at) return null
+  return new Date(player.lichess_token_expires_at) > new Date() ? player.lichess_access_token : null
 }
 
 export async function createSession(playerId: number): Promise<string> {
@@ -46,18 +57,24 @@ export async function getCurrentPlayer(): Promise<Player | null> {
   return (player as Player) || null
 }
 
-export async function upsertPlayerByLichessId(lichessId: string, lichessUsername: string): Promise<Player> {
+export async function upsertPlayerByLichessId(
+  lichessId: string,
+  lichessUsername: string,
+  token: { accessToken: string; expiresAt: string }
+): Promise<Player> {
   const supabase = getSupabase()
+  const tokenFields = { lichess_access_token: token.accessToken, lichess_token_expires_at: token.expiresAt }
   const { data: existing } = await supabase.from('players').select('*').eq('lichess_id', lichessId).maybeSingle()
   if (existing) {
-    if (existing.lichess_username !== lichessUsername) {
-      await supabase.from('players').update({ lichess_username: lichessUsername }).eq('id', existing.id)
-    }
-    return existing as Player
+    await supabase
+      .from('players')
+      .update({ lichess_username: lichessUsername, ...tokenFields })
+      .eq('id', existing.id)
+    return { ...existing, lichess_username: lichessUsername, ...tokenFields } as Player
   }
   const { data, error } = await supabase
     .from('players')
-    .insert({ lichess_id: lichessId, lichess_username: lichessUsername })
+    .insert({ lichess_id: lichessId, lichess_username: lichessUsername, ...tokenFields })
     .select()
     .single()
   if (error) throw error

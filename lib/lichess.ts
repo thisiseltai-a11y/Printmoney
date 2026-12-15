@@ -29,6 +29,12 @@ function redirectUri(): string {
   return `${base}/api/auth/lichess/callback`
 }
 
+// puzzle:read/puzzle:write let us fetch and report puzzles personalized to
+// the player's real Lichess puzzle rating (see getPersonalizedPuzzle below) —
+// everything else the site does only ever touches public, unauthenticated
+// Lichess endpoints.
+const SCOPE = 'puzzle:read puzzle:write'
+
 export function buildAuthorizeUrl(state: string, codeChallenge: string): string {
   const params = new URLSearchParams({
     response_type: 'code',
@@ -37,6 +43,7 @@ export function buildAuthorizeUrl(state: string, codeChallenge: string): string 
     code_challenge_method: 'S256',
     code_challenge: codeChallenge,
     state,
+    scope: SCOPE,
   })
   return `${AUTHORIZE_URL}?${params.toString()}`
 }
@@ -47,7 +54,12 @@ interface TokenResponse {
   expires_in: number
 }
 
-export async function exchangeCodeForToken(code: string, codeVerifier: string): Promise<string> {
+export interface LichessToken {
+  accessToken: string
+  expiresAt: string
+}
+
+export async function exchangeCodeForToken(code: string, codeVerifier: string): Promise<LichessToken> {
   const res = await fetch(TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -61,7 +73,10 @@ export async function exchangeCodeForToken(code: string, codeVerifier: string): 
   })
   if (!res.ok) throw new Error(`Lichess token exchange failed: ${res.status} ${await res.text()}`)
   const data = (await res.json()) as TokenResponse
-  return data.access_token
+  return {
+    accessToken: data.access_token,
+    expiresAt: new Date(Date.now() + data.expires_in * 1000).toISOString(),
+  }
 }
 
 export interface LichessAccount {
@@ -95,5 +110,55 @@ export async function fetchLichessProfile(username: string): Promise<LichessProf
     blitzRating: data?.perfs?.blitz?.rating ?? null,
     gamesPlayed: data?.count?.all ?? 0,
     createdAt: data?.createdAt ?? 0,
+  }
+}
+
+export interface PersonalizedPuzzle {
+  id: string
+  fen: string
+  solution: string[]
+  rating: number
+}
+
+export interface PuzzleBatchResult {
+  puzzle: PersonalizedPuzzle | null
+  // The player's own Lichess puzzle rating, after this call (reflects a
+  // reported result immediately — this is what makes it "go up as you get
+  // better" for real, rather than something Rokade tracks itself).
+  yourRating: number | null
+}
+
+interface RawPuzzleAndGame {
+  puzzle: { id: string; fen: string; solution: string[]; rating: number }
+}
+
+// Fetch (and optionally report the result of) a puzzle picked from the
+// player's own Lichess puzzle queue — requires puzzle:read/puzzle:write on
+// their access token. `previous` reports the prior puzzle's outcome in the
+// same request Lichess recommends for this ("equivalent to calling the
+// batch-select endpoint, and can sometimes save a request").
+export async function getPersonalizedPuzzle(
+  accessToken: string,
+  previous?: { id: string; win: boolean }
+): Promise<PuzzleBatchResult | null> {
+  try {
+    const headers = { Authorization: `Bearer ${accessToken}`, 'User-Agent': 'Rokade (rokadechess.com)' }
+    const res = previous
+      ? await fetch('https://lichess.org/api/puzzle/batch/mix?nb=1', {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ solutions: [{ id: previous.id, win: previous.win, rated: true }] }),
+        })
+      : await fetch('https://lichess.org/api/puzzle/batch/mix?nb=1', { headers, cache: 'no-store' })
+
+    if (!res.ok) return null
+    const data = await res.json()
+    const raw = (data?.puzzles as RawPuzzleAndGame[] | undefined)?.[0]
+    return {
+      puzzle: raw ? { id: raw.puzzle.id, fen: raw.puzzle.fen, solution: raw.puzzle.solution, rating: raw.puzzle.rating } : null,
+      yourRating: typeof data?.glicko?.rating === 'number' ? Math.round(data.glicko.rating) : null,
+    }
+  } catch {
+    return null
   }
 }

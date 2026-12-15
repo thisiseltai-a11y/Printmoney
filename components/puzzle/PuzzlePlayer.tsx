@@ -38,9 +38,13 @@ export default function PuzzlePlayer({
 }: PuzzlePlayerProps) {
   const [puzzle, setPuzzle] = useState<Puzzle>({ id: puzzleId, fen, solution, rating })
   const [isDaily, setIsDaily] = useState(true)
+  const [yourRating, setYourRating] = useState<number | null>(null)
   const [loadingNext, setLoadingNext] = useState(false)
   const [loadError, setLoadError] = useState(false)
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // The outcome of the puzzle currently on screen, reported to Lichess (for a
+  // personalized rating update) the moment we fetch the next one.
+  const pendingResultRef = useRef<{ id: string; win: boolean } | null>(null)
 
   useEffect(() => () => {
     if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current)
@@ -50,11 +54,18 @@ export default function PuzzlePlayer({
     setLoadingNext(true)
     setLoadError(false)
     try {
-      const res = await fetch('/api/puzzle/next')
+      const res = await fetch('/api/puzzle/next', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          pendingResultRef.current ? { previousPuzzleId: pendingResultRef.current.id, win: pendingResultRef.current.win } : {}
+        ),
+      })
       if (!res.ok) throw new Error('bad response')
       const data = await res.json()
       setPuzzle({ id: data.id, fen: data.fen, solution: data.solution, rating: data.rating })
       setIsDaily(false)
+      if (typeof data.yourRating === 'number') setYourRating(data.yourRating)
     } catch {
       setLoadError(true)
     } finally {
@@ -62,7 +73,8 @@ export default function PuzzlePlayer({
     }
   }
 
-  function scheduleNext() {
+  function scheduleNext(win: boolean) {
+    pendingResultRef.current = { id: puzzle.id, win }
     if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current)
     advanceTimerRef.current = setTimeout(loadNext, AUTO_ADVANCE_DELAY_MS)
   }
@@ -70,7 +82,7 @@ export default function PuzzlePlayer({
   // Reloading the page after already solving today's daily puzzle lands
   // straight in "solved" — move on to practice puzzles automatically here too.
   useEffect(() => {
-    if (initialSolved) scheduleNext()
+    if (initialSolved) scheduleNext(true)
     // Only ever relevant for the very first puzzle shown.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -87,8 +99,9 @@ export default function PuzzlePlayer({
         initialSolved={isDaily ? initialSolved : false}
         initialStreak={initialStreak}
         isDaily={isDaily}
-        onSolved={scheduleNext}
-        onRevealed={scheduleNext}
+        yourRating={yourRating}
+        onSolved={() => scheduleNext(true)}
+        onRevealed={() => scheduleNext(false)}
       />
 
       {loadingNext && <p className="mt-4 text-center text-xs text-muted">Loading next puzzle…</p>}

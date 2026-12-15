@@ -40,6 +40,14 @@ create table if not exists players (
 create index if not exists players_lichess_id_idx on players (lichess_id);
 alter table players enable row level security;
 
+-- Stored so Rokade can fetch/submit puzzles on the player's behalf via
+-- Lichess's personalized puzzle API (puzzle:read/puzzle:write scopes) —
+-- see lib/dailyPuzzle.ts's getPersonalizedPuzzle(). Re-set on every login;
+-- a player who logged in before this existed has neither column set until
+-- they log in again (and re-approve the new permission on Lichess's side).
+alter table players add column if not exists lichess_access_token text;
+alter table players add column if not exists lichess_token_expires_at timestamptz;
+
 -- DB-backed session tokens (set as an httpOnly cookie), not JWTs.
 create table if not exists sessions (
   token text primary key,
