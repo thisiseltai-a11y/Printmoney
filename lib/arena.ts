@@ -102,13 +102,20 @@ export interface ArenaCardData {
   arena: { lichessId: string; name: string; startsAt: string } | null
   nbPlayers: number
   isLive: boolean
+  // The next occurrence of the recurring weekly slot (config/site.ts),
+  // computed independent of the DB. Used by <NextArenaCard> as the countdown
+  // target whenever `arena` is null, so the card shows a real date instead
+  // of a dead-end "check back soon" — e.g. in the gap between a finished
+  // arena and the next day's cron tick creating the next DB row.
+  nextScheduledAt: string
 }
 
 // Ready-to-render props for <NextArenaCard>, used by both the homepage and
 // the Arena page so they stay in sync.
 export async function getArenaCardData(): Promise<ArenaCardData> {
   const arena = await getCurrentOrNextArena()
-  if (!arena) return { arena: null, nbPlayers: 0, isLive: false }
+  const nextScheduledAt = nextArenaSlot(new Date()).toISOString()
+  if (!arena) return { arena: null, nbPlayers: 0, isLive: false, nextScheduledAt }
 
   const now = Date.now()
   const isLive = arena.startsAt.getTime() <= now && now < arena.startsAt.getTime() + arena.durationMinutes * 60_000
@@ -118,6 +125,7 @@ export async function getArenaCardData(): Promise<ArenaCardData> {
     arena: { lichessId: arena.lichessId, name: arena.name, startsAt: arena.startsAt.toISOString() },
     nbPlayers: info?.nbPlayers ?? 0,
     isLive,
+    nextScheduledAt,
   }
 }
 
