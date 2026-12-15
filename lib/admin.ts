@@ -49,6 +49,29 @@ export async function getAdminArenas(limit = 20): Promise<AdminArena[]> {
   }))
 }
 
+export interface PlayerStats {
+  total: number
+  recent: { username: string; joinedAt: string }[]
+}
+
+// `created_at` is set once, on a player's first-ever login — there's no
+// last-login tracking, so this answers "how many people have signed up"
+// and "who's recently new," not "who's active right now."
+export async function getPlayerStats(limit = 10): Promise<PlayerStats> {
+  if (!dbConfigured()) return { total: 0, recent: [] }
+  const supabase = getSupabase()
+
+  const [{ count }, { data }] = await Promise.all([
+    supabase.from('players').select('*', { count: 'exact', head: true }),
+    supabase.from('players').select('lichess_username, created_at').order('created_at', { ascending: false }).limit(limit),
+  ])
+
+  return {
+    total: count ?? 0,
+    recent: (data ?? []).map((p) => ({ username: p.lichess_username, joinedAt: p.created_at })),
+  }
+}
+
 interface ActionResult {
   ok: boolean
   error?: string
