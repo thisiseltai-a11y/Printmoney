@@ -2,13 +2,17 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Home, Swords, Trophy, Users, Puzzle, CircleUserRound } from 'lucide-react'
+import { Home, Swords, Trophy, Puzzle, CircleUserRound } from 'lucide-react'
 
+// Teams deliberately has no slot here — Apple's own guidance caps a mobile
+// tab bar at 5 items before it starts feeling cluttered, and Teams is both
+// the newest, least-used feature and already reachable via the Leaderboard
+// page's own Teams tab (and the homepage's Teams preview), so it's not a
+// dead end without a persistent bottom-nav slot.
 const TABS = [
   { href: '/', label: 'Home', icon: Home },
   { href: '/arena', label: 'Arena', icon: Swords },
   { href: '/leaderboard', label: 'Leaders', icon: Trophy },
-  { href: '/teams', label: 'Teams', icon: Users },
   { href: '/puzzle', label: 'Puzzle', icon: Puzzle },
   { href: '/profile', label: 'Profile', icon: CircleUserRound },
 ]
