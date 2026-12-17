@@ -183,3 +183,57 @@ create index if not exists watchlist_teams_user_idx on watchlist_teams (user_id)
 alter table watchlist_teams enable row level security;
 create policy if not exists "Users can read their own watchlist" on watchlist_teams
   for select using (auth.uid() = user_id);
+
+-- Player stats cache, backing the real Players directory + Player
+-- Comparison (the "Free + Deep Data" football-data.org plan, €29/mo,
+-- 30 calls/min — see the open data-plan decision this was built against).
+-- football-data.org has no per-player season-stats endpoint: goals and
+-- bookings only exist per-match, inside each match's own detail payload
+-- (GET /v4/matches/{id}), so this table is a running tally this app
+-- computes itself from every finished match's events, not a direct mirror
+-- of anything the API returns in one call. Bio columns (name/position/
+-- nationality/team) come from the competition's squad list; stat columns
+-- come from aggregating match events via fd_sync_queue below. A row's
+-- bio can be refreshed without touching its stat totals, and vice versa —
+-- see lib/footballDataSync.ts's upsert logic, which updates only the
+-- columns it just computed rather than blindly overwriting the row.
+create table if not exists fd_player_stats (
+  id bigint generated always as identity primary key,
+  competition_code text not null,
+  season integer not null,
+  player_id integer not null,
+  player_name text not null,
+  position text,
+  nationality text,
+  team_id integer,
+  team_name text,
+  team_crest text,
+  appearances integer not null default 0,
+  goals integer not null default 0,
+  yellow_cards integer not null default 0,
+  red_cards integer not null default 0,
+  updated_at timestamptz not null default now(),
+  unique (competition_code, season, player_id)
+);
+create index if not exists fd_player_stats_competition_idx on fd_player_stats (competition_code, season);
+create index if not exists fd_player_stats_name_idx on fd_player_stats (lower(player_name));
+alter table fd_player_stats enable row level security;
+
+-- Queue of finished matches still needing their events (goals/bookings)
+-- pulled and folded into fd_player_stats. Populated in bulk from the
+-- competition's match list (one call), drained a bounded batch at a time
+-- by app/api/cron/sync-stats — one GET /v4/matches/{id} per queued row,
+-- paced to stay under the plan's 30-calls/minute limit across a single
+-- cron invocation (Vercel's execution-time limit means a full season's
+-- backfill takes many invocations, not one).
+create table if not exists fd_sync_queue (
+  id bigint generated always as identity primary key,
+  competition_code text not null,
+  season integer not null,
+  match_id integer not null unique,
+  processed boolean not null default false,
+  created_at timestamptz not null default now(),
+  processed_at timestamptz
+);
+create index if not exists fd_sync_queue_pending_idx on fd_sync_queue (competition_code, processed) where not processed;
+alter table fd_sync_queue enable row level security;
