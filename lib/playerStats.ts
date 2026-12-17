@@ -98,6 +98,40 @@ export async function getTeamPlayerStats(teamId: number, season: number): Promis
   }
 }
 
+export interface TeamSearchResult {
+  team_id: number
+  team_name: string
+  team_crest: string | null
+}
+
+// Teams aren't their own synced table — they're synthesized from the
+// distinct team_id/team_name/team_crest already present on fd_player_stats
+// rows, so search gets real team results without a new data source.
+export async function searchTeams(query: string, season: number, limit = 5): Promise<{ rows: TeamSearchResult[]; error: string | null }> {
+  if (!playerStatsConfigured() || !query.trim()) return { rows: [], error: null }
+
+  try {
+    const supabase = getSupabase()
+    const { data, error } = await supabase
+      .from('fd_player_stats')
+      .select('team_id, team_name, team_crest')
+      .eq('season', season)
+      .not('team_id', 'is', null)
+      .ilike('team_name', `%${query}%`)
+      .limit(50)
+
+    if (error) return { rows: [], error: error.message }
+
+    const byTeamId = new Map<number, TeamSearchResult>()
+    for (const row of (data as TeamSearchResult[]) ?? []) {
+      if (!byTeamId.has(row.team_id)) byTeamId.set(row.team_id, row)
+    }
+    return { rows: Array.from(byTeamId.values()).slice(0, limit), error: null }
+  } catch (err) {
+    return { rows: [], error: err instanceof Error ? err.message : 'Failed to search teams.' }
+  }
+}
+
 export async function getPlayersByIds(playerIds: number[], season: number): Promise<PlayersOutcome> {
   if (!playerStatsConfigured() || playerIds.length === 0) return { rows: [], error: null }
 

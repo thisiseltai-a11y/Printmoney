@@ -220,8 +220,26 @@ export async function getUpcomingMatches(id: number | string): Promise<{ rows: M
   return { rows, error }
 }
 
-// Mirrors components/layout/Sidebar.tsx's COMPETITIONS list.
-const SUPPORTED_COMPETITIONS = [
+// Mirrors the per-team getUpcomingMatches above: explicit dateFrom/dateTo
+// and client-side sort/slice, never trusting the API's default
+// ordering/limit for a competition-wide matches list either.
+export async function getUpcomingLeagueMatches(code: string, days = 5): Promise<{ rows: Match[]; error: string | null }> {
+  const today = new Date()
+  const windowEnd = new Date(today)
+  windowEnd.setDate(windowEnd.getDate() + days)
+
+  const { data, error } = await fdFetch<{ matches: Match[] }>(
+    `/competitions/${code}/matches?status=SCHEDULED&dateFrom=${toDateParam(today)}&dateTo=${toDateParam(windowEnd)}`,
+    5 * 60
+  )
+  const rows = (data?.matches ?? []).slice().sort((a, b) => new Date(a.utcDate).getTime() - new Date(b.utcDate).getTime())
+  return { rows, error }
+}
+
+// Mirrors components/layout/Sidebar.tsx's COMPETITIONS list. Exported so new
+// pages (teams/leagues index, matchup tool) can reuse the same 3-competition
+// scope instead of redeclaring it.
+export const SUPPORTED_COMPETITIONS = [
   { code: 'PL', name: 'Premier League' },
   { code: 'PD', name: 'La Liga' },
   { code: 'CL', name: 'Champions League' },

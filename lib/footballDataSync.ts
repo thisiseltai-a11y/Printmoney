@@ -23,7 +23,7 @@ export type SyncCompetition = (typeof SYNC_COMPETITIONS)[number]
 // backfill finishes (see runSyncTick's comment on the daily batch limit).
 // Matched as a case-insensitive substring of football-data.org's team name,
 // so "Manchester United FC" still matches "Manchester United".
-const FEATURED_TEAM_NAME_FRAGMENTS = [
+export const FEATURED_TEAM_NAME_FRAGMENTS = [
   'Manchester United',
   'Manchester City',
   'Liverpool',
@@ -43,7 +43,7 @@ const FEATURED_TEAM_NAME_FRAGMENTS = [
   'Borussia Dortmund',
 ]
 
-function isFeaturedMatch(homeTeamName?: string, awayTeamName?: string): boolean {
+export function isFeaturedMatch(homeTeamName?: string, awayTeamName?: string): boolean {
   return FEATURED_TEAM_NAME_FRAGMENTS.some(
     (fragment) => homeTeamName?.includes(fragment) || awayTeamName?.includes(fragment)
   )

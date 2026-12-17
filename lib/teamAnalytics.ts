@@ -189,6 +189,39 @@ export function computeKeyMatchTrends(seasonMatches: Match[], teamId: number, co
   }
 }
 
+// League-wide version of computeKeyMatchTrends above — same KeyMatchTrends
+// shape (so the existing KeyMatchTrends component renders it unchanged), but
+// computed across a whole competition's recent matches rather than one
+// team's. "Clean sheet" here means "at least one side kept a clean sheet in
+// the match" (there's no single team to key it to at league scope).
+export function computeLeagueKeyTrends(matches: Match[], count = 10): KeyMatchTrends {
+  const slice = matches.slice(0, count)
+  const n = slice.length
+  if (n === 0) return { sampleSize: 0, over15Pct: 0, over25Pct: 0, bttsPct: 0, cleanSheetPct: 0 }
+
+  let over15 = 0
+  let over25 = 0
+  let btts = 0
+  let cleanSheet = 0
+
+  for (const m of slice) {
+    const { home, away } = m.score.fullTime
+    if (home === null || away === null) continue
+    if (home + away > 1.5) over15++
+    if (home + away > 2.5) over25++
+    if (home > 0 && away > 0) btts++
+    if (home === 0 || away === 0) cleanSheet++
+  }
+
+  return {
+    sampleSize: n,
+    over15Pct: (over15 / n) * 100,
+    over25Pct: (over25 / n) * 100,
+    bttsPct: (btts / n) * 100,
+    cleanSheetPct: (cleanSheet / n) * 100,
+  }
+}
+
 export interface RadarMetrics {
   attack: number
   defense: number

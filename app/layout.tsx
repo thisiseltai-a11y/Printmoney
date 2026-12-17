@@ -6,6 +6,7 @@ import AppShell from '@/components/layout/AppShell'
 import MetaPixel from '@/components/MetaPixel'
 import ConversionTracker from '@/components/ConversionTracker'
 import { getCurrentUser } from '@/lib/supabase/server'
+import { currentSeason } from '@/lib/footballDataSync'
 import './globals.css'
 
 // Self-hosted (not next/font/google): the build shouldn't depend on reaching
@@ -44,7 +45,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${grotesk.variable} ${inter.variable}`}>
       <body className="bg-bg font-sans text-ink antialiased">
-        <AppShell userEmail={user?.email ?? null}>{children}</AppShell>
+        <AppShell userEmail={user?.email ?? null} season={currentSeason()}>
+          {children}
+        </AppShell>
         <Analytics />
         <MetaPixel />
         <Suspense fallback={null}>

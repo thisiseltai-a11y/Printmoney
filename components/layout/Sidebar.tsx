@@ -1,11 +1,25 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, Users, GitCompare, Trophy, ClipboardList, Star, Settings, X, Target } from 'lucide-react'
+import {
+  LayoutDashboard,
+  Users,
+  GitCompare,
+  Trophy,
+  ClipboardList,
+  Star,
+  Settings,
+  X,
+  Target,
+  Shield,
+  LineChart,
+  ChevronDown,
+  Swords,
+} from 'lucide-react'
 
-// Initial competitions per the product reference: Premier League, La Liga,
-// Champions League. Mirrors app/leagues/[code]/page.tsx's COMPETITION_NAMES.
+// Mirrors lib/footballData.ts's SUPPORTED_COMPETITIONS list.
 const COMPETITIONS = [
   { code: 'PL', name: 'Premier League' },
   { code: 'PD', name: 'La Liga' },
@@ -14,11 +28,15 @@ const COMPETITIONS = [
 
 const NAV_ITEMS = [
   { href: '/', label: 'Overview', icon: LayoutDashboard },
+  { href: '/matches', label: 'Matches', icon: ClipboardList },
   { href: '/players', label: 'Players', icon: Users },
+  { href: '/teams', label: 'Teams', icon: Shield },
+  { href: '/leagues', label: 'Leagues', icon: Trophy },
+]
+
+const ANALYTICS_ITEMS = [
+  { href: '/matchup', label: 'Matchup Tool', icon: Swords },
   { href: '/compare', label: 'Player Comparison', icon: GitCompare },
-  { href: '/matches', label: 'Match Analysis', icon: ClipboardList },
-  { href: '/watchlist', label: 'Watchlist', icon: Star },
-  { href: '/account', label: 'Settings', icon: Settings },
 ]
 
 function NavLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
@@ -36,6 +54,10 @@ function NavLink({ href, active, children }: { href: string; active: boolean; ch
 
 function SidebarContent() {
   const pathname = usePathname()
+  const [analyticsOpen, setAnalyticsOpen] = useState(
+    ANALYTICS_ITEMS.some((item) => pathname === item.href)
+  )
+
   return (
     <div className="flex h-full flex-col">
       <Link href="/" className="flex items-center gap-2 px-3 py-5">
@@ -55,6 +77,38 @@ function SidebarContent() {
               </span>
             </NavLink>
           ))}
+
+          <div>
+            <button
+              onClick={() => setAnalyticsOpen((v) => !v)}
+              className="flex w-full items-center justify-between rounded-sm px-3 py-2 text-sm font-medium text-muted transition hover:bg-raised hover:text-ink"
+            >
+              <span className="flex items-center gap-2">
+                <LineChart className="h-4 w-4" />
+                Analytics
+              </span>
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${analyticsOpen ? 'rotate-180' : ''}`} />
+            </button>
+            {analyticsOpen && (
+              <div className="ml-4 mt-1 space-y-1 border-l border-line pl-3">
+                {ANALYTICS_ITEMS.map(({ href, label, icon: Icon }) => (
+                  <NavLink key={href} href={href} active={pathname === href}>
+                    <span className="flex items-center gap-2">
+                      <Icon className="h-4 w-4" />
+                      {label}
+                    </span>
+                  </NavLink>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <NavLink href="/watchlist" active={pathname === '/watchlist'}>
+            <span className="flex items-center gap-2">
+              <Star className="h-4 w-4" />
+              Watchlist
+            </span>
+          </NavLink>
         </div>
 
         <div>
@@ -68,6 +122,24 @@ function SidebarContent() {
                 </span>
               </NavLink>
             ))}
+          </div>
+        </div>
+
+        <div>
+          <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-muted/70">Account</p>
+          <div className="space-y-1">
+            <NavLink href="/account" active={pathname === '/account'}>
+              <span className="flex items-center gap-2">
+                <Settings className="h-4 w-4" />
+                Settings
+              </span>
+            </NavLink>
+            <NavLink href="/contact" active={pathname === '/contact'}>
+              <span className="flex items-center gap-2">
+                <ClipboardList className="h-4 w-4" />
+                Help &amp; Support
+              </span>
+            </NavLink>
           </div>
         </div>
       </nav>
