@@ -1,6 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { Suspense } from 'react'
 import { footballDataConfigured, getTeam, getTeamSeasonMatches, getTeamStanding, getUpcomingMatches } from '@/lib/footballData'
 import { currentSeason } from '@/lib/footballDataSync'
 import {
@@ -22,10 +23,16 @@ import KeyMatchTrends from '@/components/football/KeyMatchTrends'
 import MatchRow from '@/components/football/MatchRow'
 import PerformanceTrendChart from '@/components/football/PerformanceTrendChart'
 import SeasonOverview from '@/components/football/SeasonOverview'
+import TeamFilters from '@/components/football/TeamFilters'
 import TeamRadarChart from '@/components/football/TeamRadarChart'
 import WatchlistButton from '@/components/football/WatchlistButton'
 
-export default async function TeamPage({ params }: { params: { id: string } }) {
+interface TeamPageProps {
+  params: { id: string }
+  searchParams: { competition?: string; venue?: string }
+}
+
+export default async function TeamPage({ params, searchParams }: TeamPageProps) {
   if (!footballDataConfigured()) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
@@ -61,12 +68,30 @@ export default async function TeamPage({ params }: { params: { id: string } }) {
     user ? isTeamWatched(user.id, team.id) : Promise.resolve(false),
   ])
 
-  const recent = recentForm(seasonMatches, team.id, 5)
-  const overview = computeSeasonOverview(standing?.row ?? null, seasonMatches, team.id)
-  const { home: homeSplit, away: awaySplit } = computeHomeAwaySplit(seasonMatches, team.id)
-  const trends = computeKeyMatchTrends(seasonMatches, team.id, 10)
+  const availableCompetitions = Array.from(
+    new Map(
+      seasonMatches
+        .filter((m): m is typeof m & { competition: NonNullable<(typeof m)['competition']> } => !!m.competition)
+        .map((m) => [m.competition.id, { id: m.competition.id, name: m.competition.name }])
+    ).values()
+  )
+
+  const competitionFilter = searchParams.competition ? Number(searchParams.competition) : null
+  const venueFilter = searchParams.venue === 'home' || searchParams.venue === 'away' ? searchParams.venue : null
+
+  const filteredMatches = seasonMatches.filter((m) => {
+    if (competitionFilter !== null && m.competition?.id !== competitionFilter) return false
+    if (venueFilter === 'home' && m.homeTeam.id !== team.id) return false
+    if (venueFilter === 'away' && m.awayTeam.id !== team.id) return false
+    return true
+  })
+
+  const recent = recentForm(filteredMatches, team.id, 5)
+  const overview = computeSeasonOverview(filteredMatches, team.id)
+  const { home: homeSplit, away: awaySplit } = computeHomeAwaySplit(filteredMatches, team.id)
+  const trends = computeKeyMatchTrends(filteredMatches, team.id, 10)
   const radar = standing ? computeRadarMetrics(standing, homeSplit, awaySplit, recent) : null
-  const trendPoints = performanceTrend(seasonMatches, team.id, 10)
+  const trendPoints = performanceTrend(filteredMatches, team.id, 10)
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
@@ -123,6 +148,14 @@ export default async function TeamPage({ params }: { params: { id: string } }) {
             </div>
           </div>
         )
+      )}
+
+      {availableCompetitions.length > 0 && (
+        <div className="mt-6">
+          <Suspense fallback={null}>
+            <TeamFilters competitions={availableCompetitions} />
+          </Suspense>
+        </div>
       )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.3fr_1fr]">

@@ -9,7 +9,7 @@
 // build a real attack/defense rating from, so attack/defense here are this
 // team's goals-for/against **percentile rank within its own competition's
 // table this season** (a real, grounded comparison), not an absolute score.
-import type { Match, StandingRow, TeamStanding } from './footballData'
+import type { Match, TeamStanding } from './footballData'
 
 export type MatchResult = 'W' | 'D' | 'L'
 
@@ -43,24 +43,31 @@ export interface SeasonOverview {
   playedGames: number
 }
 
-export function computeSeasonOverview(standingRow: StandingRow | null, seasonMatches: Match[], teamId: number): SeasonOverview {
-  // Prefer the standings row for W/D/L/GF/GA/played — it's the API's own
-  // authoritative season tally, covering matches our bounded fetch might
-  // not include. Clean sheets has no standings equivalent, so that one is
-  // counted from the match list itself.
-  const wins = standingRow?.won ?? 0
-  const draws = standingRow?.draw ?? 0
-  const losses = standingRow?.lost ?? 0
-  const goalsFor = standingRow?.goalsFor ?? 0
-  const goalsAgainst = standingRow?.goalsAgainst ?? 0
-  const playedGames = standingRow?.playedGames ?? seasonMatches.length
+// Derived entirely from the match list (not the standings row) so this
+// stays correct when the caller passes a filtered subset — a single
+// competition, or just home/away matches — rather than the whole season.
+export function computeSeasonOverview(seasonMatches: Match[], teamId: number): SeasonOverview {
+  let wins = 0
+  let draws = 0
+  let losses = 0
+  let goalsFor = 0
+  let goalsAgainst = 0
+  let cleanSheets = 0
 
-  const cleanSheets = seasonMatches.filter((m) => {
+  for (const m of seasonMatches) {
     const isHome = m.homeTeam.id === teamId
-    const conceded = isHome ? m.score.fullTime.away : m.score.fullTime.home
-    return conceded === 0
-  }).length
+    const gf = (isHome ? m.score.fullTime.home : m.score.fullTime.away) ?? 0
+    const ga = (isHome ? m.score.fullTime.away : m.score.fullTime.home) ?? 0
+    goalsFor += gf
+    goalsAgainst += ga
+    if (ga === 0) cleanSheets++
+    const result = resultFor(m, teamId)
+    if (result === 'W') wins++
+    else if (result === 'D') draws++
+    else if (result === 'L') losses++
+  }
 
+  const playedGames = seasonMatches.length
   return {
     wins,
     draws,

@@ -70,10 +70,50 @@ export interface StandingRow {
   form: string | null
 }
 
+export interface MatchLineupPlayer {
+  id: number
+  name: string
+  position?: string | null
+  shirtNumber?: number | null
+}
+
 export interface MatchTeam {
   id: number
   name: string
   crest: string | null
+  // Only present on a single match's own detail fetch (GET /matches/{id}),
+  // never on a list endpoint — and even there, football-data.org doesn't
+  // guarantee a lineup exists for every match (e.g. older or lower-tier
+  // fixtures), so treat these as "may be missing," not "always present."
+  lineup?: MatchLineupPlayer[]
+  bench?: MatchLineupPlayer[]
+}
+
+export interface MatchPlayerRef {
+  id: number
+  name: string
+}
+
+export interface MatchGoal {
+  minute: number | null
+  type: string | null // REGULAR | OWN | PENALTY
+  team: { id: number } | null
+  scorer: MatchPlayerRef | null
+  assist: MatchPlayerRef | null
+}
+
+export interface MatchBooking {
+  minute: number | null
+  team: { id: number } | null
+  player: MatchPlayerRef | null
+  card: string | null // YELLOW_CARD | RED_CARD | YELLOW_RED_CARD
+}
+
+export interface MatchSubstitution {
+  minute: number | null
+  team: { id: number } | null
+  playerOut: MatchPlayerRef | null
+  playerIn: MatchPlayerRef | null
 }
 
 export interface Match {
@@ -88,6 +128,13 @@ export interface Match {
     fullTime: { home: number | null; away: number | null }
   }
   competition?: { id: number; name: string; emblem: string | null }
+  venue?: string | null
+  // Only populated on a single match's own detail fetch — see MatchTeam's
+  // lineup/bench note above. No possession or shot data exists in this
+  // API at any price, so there is deliberately no field for it here.
+  goals?: MatchGoal[]
+  bookings?: MatchBooking[]
+  substitutions?: MatchSubstitution[]
 }
 
 export interface TeamSquadMember {

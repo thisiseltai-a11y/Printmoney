@@ -6,14 +6,14 @@ const LIVE_STATUSES = new Set(['IN_PLAY', 'PAUSED'])
 
 function TeamSide({ team }: { team: MatchTeam }) {
   return (
-    <Link href={`/teams/${team.id}`} className="flex min-w-0 flex-1 items-center gap-2 hover:text-accent">
+    <div className="flex min-w-0 flex-1 items-center gap-2">
       {team.crest ? (
         <Image src={team.crest} alt="" width={20} height={20} className="h-5 w-5 shrink-0 object-contain" unoptimized />
       ) : (
         <div className="h-5 w-5 shrink-0 rounded-full bg-raised" />
       )}
       <span className="truncate text-sm text-ink">{team.name}</span>
-    </Link>
+    </div>
   )
 }
 
@@ -23,10 +23,13 @@ export default function MatchRow({ match }: { match: Match }) {
   const hasScore = match.score.fullTime.home !== null
 
   return (
-    <div className="flex items-center gap-3 py-3 transition hover:bg-raised/50 first:pt-0 last:pb-0">
+    <Link
+      href={`/matches/${match.id}`}
+      className="flex items-center gap-3 py-3 transition hover:bg-raised/50 first:pt-0 last:pb-0"
+    >
       <TeamSide team={match.homeTeam} />
 
-      <Link href={`/matches/${match.id}`} className="flex w-16 shrink-0 flex-col items-center">
+      <div className="flex w-16 shrink-0 flex-col items-center">
         {hasScore ? (
           <span className={`text-sm font-semibold ${isLive ? 'text-accent' : 'text-ink'}`}>
             {match.score.fullTime.home} – {match.score.fullTime.away}
@@ -40,9 +43,9 @@ export default function MatchRow({ match }: { match: Match }) {
         {!isLive && !isFinished && !hasScore && (
           <span className="text-[10px] text-muted/70">{new Date(match.utcDate).toLocaleDateString()}</span>
         )}
-      </Link>
+      </div>
 
       <TeamSide team={match.awayTeam} />
-    </div>
+    </Link>
   )
 }
