@@ -17,6 +17,12 @@ const config: Config = {
         ink: '#FFFFFF',
         muted: '#8891A5',
         accent: '#3B82F6',
+        // Status palette (dataviz skill) — fixed meaning, never themed:
+        // win/good, draw/neutral is handled by `muted`, loss/critical.
+        good: '#0aac23',
+        critical: '#dc3c3d',
+        // Diverging "against" pole for the goals-scored-vs-conceded chart.
+        chartRed: '#eb6263',
       },
       fontFamily: {
         grotesk: ['var(--font-grotesk)', 'system-ui', 'sans-serif'],

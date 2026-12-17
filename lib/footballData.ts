@@ -64,6 +64,8 @@ export interface StandingRow {
   draw: number
   lost: number
   points: number
+  goalsFor: number
+  goalsAgainst: number
   goalDifference: number
   form: string | null
 }
@@ -136,6 +138,79 @@ export async function getTeam(id: number | string): Promise<{ team: TeamDetail |
 export async function getTeamMatches(id: number | string): Promise<{ rows: Match[]; error: string | null }> {
   const { data, error } = await fdFetch<{ matches: Match[] }>(`/teams/${id}/matches`, 5 * 60)
   return { rows: (data?.matches ?? []).slice(0, 10), error }
+}
+
+// European season convention (mirrors lib/footballDataSync.ts's
+// currentSeason()): the 2026/27 season is "season 2026", starting ~July.
+export async function getTeamSeasonMatches(id: number | string, season: number): Promise<{ rows: Match[]; error: string | null }> {
+  const { data, error } = await fdFetch<{ matches: Match[] }>(
+    `/teams/${id}/matches?status=FINISHED&dateFrom=${season}-07-01&dateTo=${toDateParam(new Date())}`,
+    5 * 60
+  )
+  const rows = (data?.matches ?? []).slice().sort((a, b) => new Date(b.utcDate).getTime() - new Date(a.utcDate).getTime())
+  return { rows, error }
+}
+
+function toDateParam(d: Date): string {
+  return d.toISOString().slice(0, 10)
+}
+
+// football-data.org's own ordering/limit behavior for /teams/{id}/matches
+// without explicit filters isn't reliable enough to trust blindly (the
+// window could miss an upcoming fixture further out than expected) — so
+// this fetches scheduled matches in a bounded date window and sorts/slices
+// client-side instead of trusting the API's default order.
+export async function getUpcomingMatches(id: number | string): Promise<{ rows: Match[]; error: string | null }> {
+  const today = new Date()
+  const twoMonthsOut = new Date(today)
+  twoMonthsOut.setDate(twoMonthsOut.getDate() + 60)
+
+  const { data, error } = await fdFetch<{ matches: Match[] }>(
+    `/teams/${id}/matches?status=SCHEDULED&dateFrom=${toDateParam(today)}&dateTo=${toDateParam(twoMonthsOut)}`,
+    5 * 60
+  )
+  const rows = (data?.matches ?? []).slice().sort((a, b) => new Date(a.utcDate).getTime() - new Date(b.utcDate).getTime()).slice(0, 5)
+  return { rows, error }
+}
+
+// Mirrors components/layout/Sidebar.tsx's COMPETITIONS list.
+const SUPPORTED_COMPETITIONS = [
+  { code: 'PL', name: 'Premier League' },
+  { code: 'PD', name: 'La Liga' },
+  { code: 'CL', name: 'Champions League' },
+]
+
+export interface TeamStanding {
+  competitionCode: string
+  competitionName: string
+  row: StandingRow
+  // The full table, so a team's goals for/against can be ranked against its
+  // competition rather than compared to some made-up absolute scale.
+  table: StandingRow[]
+}
+
+// Checks each of our 3 competitions' tables for this team — cheap (3
+// already-cached requests) and avoids a 4th football-data.org endpoint.
+export async function getTeamStanding(teamId: number): Promise<{ standing: TeamStanding | null; error: string | null }> {
+  const results = await Promise.all(SUPPORTED_COMPETITIONS.map((c) => getStandings(c.code)))
+  const errors = results.map((r) => r.error).filter((e): e is string => !!e)
+
+  for (let i = 0; i < results.length; i++) {
+    const row = results[i].rows.find((r) => r.team.id === teamId)
+    if (row) {
+      return {
+        standing: {
+          competitionCode: SUPPORTED_COMPETITIONS[i].code,
+          competitionName: SUPPORTED_COMPETITIONS[i].name,
+          row,
+          table: results[i].rows,
+        },
+        error: null,
+      }
+    }
+  }
+
+  return { standing: null, error: errors[0] ?? null }
 }
 
 export async function getMatch(id: number | string): Promise<{ match: Match | null; error: string | null }> {
