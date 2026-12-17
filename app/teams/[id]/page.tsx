@@ -1,6 +1,9 @@
 import Image from 'next/image'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { footballDataConfigured, getTeam, getTeamMatches } from '@/lib/footballData'
+import { currentSeason } from '@/lib/footballDataSync'
+import { getTeamPlayerStats } from '@/lib/playerStats'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { isTeamWatched } from '@/lib/watchlist'
 import ConnectDataNotice from '@/components/ConnectDataNotice'
@@ -33,6 +36,7 @@ export default async function TeamPage({ params }: { params: { id: string } }) {
     notFound()
   }
 
+  const { byPlayerId: stats, error: statsError } = await getTeamPlayerStats(team.id, currentSeason())
   const watched = user ? await isTeamWatched(user.id, team.id) : false
 
   return (
@@ -71,19 +75,46 @@ export default async function TeamPage({ params }: { params: { id: string } }) {
 
         <section className="rounded-card border border-line bg-panel p-5">
           <h2 className="mb-4 font-grotesk text-lg font-semibold text-ink">Squad</h2>
-          <p className="mb-3 text-xs text-muted/70">
-            Name and position only — football-data.org&apos;s free tier doesn&apos;t include per-player stats.
-          </p>
+          {statsError ? (
+            <FetchError message={statsError} />
+          ) : (
+            <p className="mb-3 text-xs text-muted/70">
+              Goals, appearances and cards aggregated from this season&apos;s matches. A player shows no numbers until
+              the sync job has processed one of their matches.
+            </p>
+          )}
           {team.squad.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted">Squad list unavailable.</p>
           ) : (
             <ul className="max-h-96 divide-y divide-line overflow-y-auto">
-              {team.squad.map((p) => (
-                <li key={p.id} className="flex items-center justify-between py-2 text-sm">
-                  <span className="text-ink">{p.name}</span>
-                  <span className="text-xs text-muted">{p.position ?? '—'}</span>
-                </li>
-              ))}
+              {team.squad.map((p) => {
+                const s = stats.get(p.id)
+                return (
+                  <li key={p.id} className="flex items-center justify-between py-2 text-sm">
+                    <Link href={`/compare?ids=${p.id}`} className="text-ink hover:text-accent">
+                      {p.name}
+                    </Link>
+                    <span className="flex items-center gap-3 text-xs text-muted">
+                      <span className="w-10 text-right">{p.position ?? '—'}</span>
+                      {s ? (
+                        <span className="flex gap-2 tabular-nums">
+                          <span title="Appearances">{s.appearances} App</span>
+                          <span title="Goals" className="font-semibold text-ink">
+                            {s.goals} G
+                          </span>
+                          {(s.yellow_cards > 0 || s.red_cards > 0) && (
+                            <span title="Yellow / red cards">
+                              {s.yellow_cards}🟨{s.red_cards > 0 ? ` ${s.red_cards}🟥` : ''}
+                            </span>
+                          )}
+                        </span>
+                      ) : (
+                        <span className="text-muted/50">not synced yet</span>
+                      )}
+                    </span>
+                  </li>
+                )
+              })}
             </ul>
           )}
         </section>

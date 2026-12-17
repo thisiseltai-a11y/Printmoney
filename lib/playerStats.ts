@@ -54,6 +54,50 @@ export async function searchPlayers(params: {
   }
 }
 
+export interface TeamPlayerStat {
+  appearances: number
+  goals: number
+  yellow_cards: number
+  red_cards: number
+}
+
+interface TeamStatsOutcome {
+  // Keyed by player_id. A player can have rows in more than one of our
+  // competitions (e.g. a club playing both its league and the Champions
+  // League) — those rows are summed into one total per player here.
+  byPlayerId: Map<number, TeamPlayerStat>
+  error: string | null
+}
+
+export async function getTeamPlayerStats(teamId: number, season: number): Promise<TeamStatsOutcome> {
+  if (!playerStatsConfigured()) return { byPlayerId: new Map(), error: null }
+
+  try {
+    const supabase = getSupabase()
+    const { data, error } = await supabase
+      .from('fd_player_stats')
+      .select('player_id, appearances, goals, yellow_cards, red_cards')
+      .eq('season', season)
+      .eq('team_id', teamId)
+
+    if (error) return { byPlayerId: new Map(), error: error.message }
+
+    const byPlayerId = new Map<number, TeamPlayerStat>()
+    for (const row of data ?? []) {
+      const existing = byPlayerId.get(row.player_id) ?? { appearances: 0, goals: 0, yellow_cards: 0, red_cards: 0 }
+      byPlayerId.set(row.player_id, {
+        appearances: existing.appearances + row.appearances,
+        goals: existing.goals + row.goals,
+        yellow_cards: existing.yellow_cards + row.yellow_cards,
+        red_cards: existing.red_cards + row.red_cards,
+      })
+    }
+    return { byPlayerId, error: null }
+  } catch (err) {
+    return { byPlayerId: new Map(), error: err instanceof Error ? err.message : 'Failed to load team stats.' }
+  }
+}
+
 export async function getPlayersByIds(playerIds: number[], season: number): Promise<PlayersOutcome> {
   if (!playerStatsConfigured() || playerIds.length === 0) return { rows: [], error: null }
 
