@@ -26,7 +26,7 @@ export default async function LeaderboardPage() {
             No one has {LEADERBOARD_MIN_RESOLVED} resolved predictions yet — be the first.
           </p>
         ) : (
-          <div className="divide-y divide-line rounded-card border border-line bg-panel px-4">
+          <div className="divide-y divide-line rounded-card border border-line bg-panel px-4 py-1">
             {rows.map((row, i) => (
               <Link
                 key={row.userId}

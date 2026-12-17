@@ -86,7 +86,7 @@ export default async function PredictionPage({ params }: { params: { id: string 
       {otherPredictions.length > 0 && (
         <section className="mt-6">
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted/70">Related predictions</h2>
-          <div className="divide-y divide-line rounded-card border border-line bg-panel px-4">
+          <div className="divide-y divide-line rounded-card border border-line bg-panel px-4 py-1">
             {otherPredictions.map((p) => (
               <Link
                 key={p.id}

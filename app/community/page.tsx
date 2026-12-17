@@ -50,7 +50,7 @@ export default async function CommunityPage() {
             page.
           </p>
         ) : (
-          <div className="divide-y divide-line rounded-card border border-line bg-panel px-4">
+          <div className="divide-y divide-line rounded-card border border-line bg-panel px-4 py-1">
             {active.map((room) => (
               <Link
                 key={`${room.subjectType}-${room.subjectId}`}

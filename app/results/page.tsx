@@ -47,7 +47,7 @@ export default async function ResultsPage() {
               {error ? (
                 <FetchError message={error} />
               ) : (
-                <div className="divide-y divide-line rounded-card border border-line bg-panel px-4">
+                <div className="divide-y divide-line rounded-card border border-line bg-panel px-4 py-1">
                   {rows.map((m) => (
                     <MatchRow key={m.id} match={m} />
                   ))}

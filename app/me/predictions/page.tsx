@@ -46,7 +46,7 @@ export default async function MyPredictionsPage() {
       {open.length > 0 && (
         <div className="mt-6">
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted/70">Open &amp; awaiting result</h2>
-          <div className="divide-y divide-line rounded-card border border-line bg-panel px-4">
+          <div className="divide-y divide-line rounded-card border border-line bg-panel px-4 py-1">
             {open.map((v) => (
               <Link
                 key={v.predictionId}
@@ -67,7 +67,7 @@ export default async function MyPredictionsPage() {
       {decided.length > 0 && (
         <div className="mt-6">
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted/70">Resolved</h2>
-          <div className="divide-y divide-line rounded-card border border-line bg-panel px-4">
+          <div className="divide-y divide-line rounded-card border border-line bg-panel px-4 py-1">
             {decided.map((v) => (
               <Link
                 key={v.predictionId}

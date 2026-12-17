@@ -32,7 +32,7 @@ export default async function LivePage() {
           </p>
         )}
         {rows.length > 0 && (
-          <div className="divide-y divide-line rounded-card border border-line bg-panel px-4">
+          <div className="divide-y divide-line rounded-card border border-line bg-panel px-4 py-1">
             {rows.map((m) => (
               <MatchRow key={m.id} match={m} />
             ))}

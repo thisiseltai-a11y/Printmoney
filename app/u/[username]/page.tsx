@@ -68,7 +68,7 @@ export default async function ProfilePage({ params }: { params: { username: stri
             No resolved predictions yet.
           </p>
         ) : (
-          <div className="divide-y divide-line rounded-card border border-line bg-panel px-4">
+          <div className="divide-y divide-line rounded-card border border-line bg-panel px-4 py-1">
             {recent.map((r) => (
               <Link
                 key={r.predictionId}
