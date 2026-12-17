@@ -163,3 +163,23 @@ create table if not exists profiles (
 alter table profiles enable row level security;
 create policy if not exists "Users can read their own profile" on profiles
   for select using (auth.uid() = id);
+
+-- Watchlist (teams only, not players, for now — football-data.org's free
+-- tier has no per-player stats worth watching yet, see the open data-plan
+-- decision). team_name/team_crest are denormalized copies from
+-- football-data.org at the time of adding, purely so the watchlist page
+-- can render without an extra API call per row — not a source of truth,
+-- just a display cache.
+create table if not exists watchlist_teams (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  team_id integer not null,
+  team_name text not null,
+  team_crest text,
+  created_at timestamptz not null default now(),
+  unique (user_id, team_id)
+);
+create index if not exists watchlist_teams_user_idx on watchlist_teams (user_id);
+alter table watchlist_teams enable row level security;
+create policy if not exists "Users can read their own watchlist" on watchlist_teams
+  for select using (auth.uid() = user_id);

@@ -2,18 +2,23 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, Trophy, X } from 'lucide-react'
+import { LayoutDashboard, Users, GitCompare, Trophy, ClipboardList, Star, Settings, X, Target } from 'lucide-react'
 
-// Competitions on football-data.org's free tier that also appear in the
-// reference dashboard's sidebar. Not exhaustive — once FOOTBALL_DATA_API_KEY
-// is live, reconcile this list against a real getCompetitions() call.
+// Initial competitions per the product reference: Premier League, La Liga,
+// Champions League. Mirrors app/leagues/[code]/page.tsx's COMPETITION_NAMES.
 const COMPETITIONS = [
   { code: 'PL', name: 'Premier League' },
-  { code: 'CL', name: 'Champions League' },
   { code: 'PD', name: 'La Liga' },
-  { code: 'SA', name: 'Serie A' },
-  { code: 'BL1', name: 'Bundesliga' },
-  { code: 'FL1', name: 'Ligue 1' },
+  { code: 'CL', name: 'Champions League' },
+]
+
+const NAV_ITEMS = [
+  { href: '/', label: 'Overview', icon: LayoutDashboard },
+  { href: '/players', label: 'Players', icon: Users },
+  { href: '/compare', label: 'Player Comparison', icon: GitCompare },
+  { href: '/matches', label: 'Match Analysis', icon: ClipboardList },
+  { href: '/watchlist', label: 'Watchlist', icon: Star },
+  { href: '/account', label: 'Settings', icon: Settings },
 ]
 
 function NavLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
@@ -35,19 +40,21 @@ function SidebarContent() {
     <div className="flex h-full flex-col">
       <Link href="/" className="flex items-center gap-2 px-3 py-5">
         <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-accent text-bg">
-          <Trophy className="h-4 w-4" />
+          <Target className="h-4 w-4" />
         </div>
-        <span className="font-grotesk text-lg font-semibold text-ink">Matchday</span>
+        <span className="font-grotesk text-lg font-semibold text-ink">SharpEdge</span>
       </Link>
 
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-6">
-        <div>
-          <NavLink href="/" active={pathname === '/'}>
-            <span className="flex items-center gap-2">
-              <LayoutDashboard className="h-4 w-4" />
-              Dashboard
-            </span>
-          </NavLink>
+        <div className="space-y-1">
+          {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
+            <NavLink key={href} href={href} active={pathname === href}>
+              <span className="flex items-center gap-2">
+                <Icon className="h-4 w-4" />
+                {label}
+              </span>
+            </NavLink>
+          ))}
         </div>
 
         <div>
@@ -55,7 +62,10 @@ function SidebarContent() {
           <div className="space-y-1">
             {COMPETITIONS.map((c) => (
               <NavLink key={c.code} href={`/leagues/${c.code}`} active={pathname === `/leagues/${c.code}`}>
-                {c.name}
+                <span className="flex items-center gap-2">
+                  <Trophy className="h-4 w-4" />
+                  {c.name}
+                </span>
               </NavLink>
             ))}
           </div>

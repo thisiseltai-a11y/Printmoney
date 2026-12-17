@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { Mail } from 'lucide-react'
 
-export const metadata: Metadata = { title: 'Contact: Matchday' }
+export const metadata: Metadata = { title: 'Contact: SharpEdge' }
 
 export default function ContactPage() {
   return (

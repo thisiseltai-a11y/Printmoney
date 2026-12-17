@@ -26,12 +26,12 @@ const inter = localFont({
 })
 
 export const metadata: Metadata = {
-  title: 'Matchday: live football scores, standings & stats',
+  title: 'SharpEdge: football scores, standings & player analysis',
   description:
-    'Live scores, standings, fixtures and team stats across the Premier League, Champions League, La Liga, Serie A, Bundesliga and Ligue 1.',
-  keywords: 'football scores, live scores, league standings, fixtures, football stats',
+    'Live scores, standings, fixtures and team stats across the Premier League, La Liga and the Champions League.',
+  keywords: 'football scores, live scores, league standings, fixtures, football stats, player comparison',
   openGraph: {
-    title: 'Matchday: live football scores, standings & stats',
+    title: 'SharpEdge: football scores, standings & player analysis',
     description: 'Live scores, standings, fixtures and team stats.',
     type: 'website',
   },

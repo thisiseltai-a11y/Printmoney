@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Matchday Privacy Policy',
-  description: 'How Matchday collects, uses, and protects your information.',
+  title: 'SharpEdge Privacy Policy',
+  description: 'How SharpEdge collects, uses, and protects your information.',
 }
 
 export default function PrivacyPolicy() {
@@ -21,7 +21,7 @@ export default function PrivacyPolicy() {
           Your email is used to sign you in and, if we ever add a paid tier, to manage that subscription — no
           billing or payment collection exists yet.
         </Section>
-        <Section title="Sharing">We don&apos;t sell or share your information with anyone outside Matchday.</Section>
+        <Section title="Sharing">We don&apos;t sell or share your information with anyone outside SharpEdge.</Section>
         <Section title="Data retention">
           Account data is kept until you ask us to delete it. Contact us to request deletion at any time.
         </Section>

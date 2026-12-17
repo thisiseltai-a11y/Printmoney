@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { signup } from '../actions'
 
-export const metadata: Metadata = { title: 'Sign up: Matchday' }
+export const metadata: Metadata = { title: 'Sign up: SharpEdge' }
 
 export default function SignupPage({ searchParams }: { searchParams: { error?: string; check_email?: string } }) {
   if (searchParams.check_email) {

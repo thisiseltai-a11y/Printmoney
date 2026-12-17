@@ -20,7 +20,7 @@ export default function Topbar({
         <Menu className="h-5 w-5" />
       </button>
 
-      <span className="font-grotesk text-sm font-semibold text-ink sm:hidden">Matchday</span>
+      <span className="font-grotesk text-sm font-semibold text-ink sm:hidden">SharpEdge</span>
 
       <div className="ml-auto flex items-center gap-3">
         {userEmail ? (

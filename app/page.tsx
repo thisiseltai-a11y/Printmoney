@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { footballDataConfigured, getMatches, getStandings } from '@/lib/footballData'
 import ConnectDataNotice from '@/components/ConnectDataNotice'
+import FetchError from '@/components/football/FetchError'
 import MatchRow from '@/components/football/MatchRow'
 import StandingsTable from '@/components/football/StandingsTable'
 
@@ -10,12 +11,12 @@ export default async function HomePage() {
   const configured = footballDataConfigured()
   const [matches, standings] = configured
     ? await Promise.all([getMatches(FEATURED_COMPETITION.code), getStandings(FEATURED_COMPETITION.code)])
-    : [[], []]
+    : [{ rows: [], error: null }, { rows: [], error: null }]
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <div className="mb-8">
-        <h1 className="font-grotesk text-2xl font-semibold text-ink">Dashboard</h1>
+        <h1 className="font-grotesk text-2xl font-semibold text-ink">Overview</h1>
         <p className="mt-1 text-sm text-muted">Live scores, standings and fixtures across Europe&apos;s top leagues.</p>
       </div>
 
@@ -30,11 +31,13 @@ export default async function HomePage() {
                 {FEATURED_COMPETITION.name} →
               </Link>
             </div>
-            {matches.length === 0 ? (
+            {matches.error ? (
+              <FetchError message={matches.error} />
+            ) : matches.rows.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted">No fixtures to show right now.</p>
             ) : (
               <div className="divide-y divide-line">
-                {matches.slice(0, 8).map((m) => (
+                {matches.rows.slice(0, 8).map((m) => (
                   <MatchRow key={m.id} match={m} />
                 ))}
               </div>
@@ -48,7 +51,7 @@ export default async function HomePage() {
                 Full table →
               </Link>
             </div>
-            <StandingsTable rows={standings.slice(0, 8)} />
+            {standings.error ? <FetchError message={standings.error} /> : <StandingsTable rows={standings.rows.slice(0, 8)} />}
           </section>
         </div>
       )}

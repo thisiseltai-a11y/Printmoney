@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { signOut } from '../(auth)/actions'
 
-export const metadata: Metadata = { title: 'Account: Matchday' }
+export const metadata: Metadata = { title: 'Account: SharpEdge' }
 
 export default async function AccountPage() {
   const user = await getCurrentUser()

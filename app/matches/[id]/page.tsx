@@ -2,6 +2,7 @@ import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import { footballDataConfigured, getMatch } from '@/lib/footballData'
 import ConnectDataNotice from '@/components/ConnectDataNotice'
+import FetchError from '@/components/football/FetchError'
 
 const LIVE_STATUSES = new Set(['IN_PLAY', 'PAUSED'])
 
@@ -14,8 +15,17 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
     )
   }
 
-  const match = await getMatch(params.id)
-  if (!match) notFound()
+  const { match, error } = await getMatch(params.id)
+  if (!match) {
+    if (error) {
+      return (
+        <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+          <FetchError message={error} />
+        </div>
+      )
+    }
+    notFound()
+  }
 
   const isLive = LIVE_STATUSES.has(match.status)
   const isFinished = match.status === 'FINISHED'

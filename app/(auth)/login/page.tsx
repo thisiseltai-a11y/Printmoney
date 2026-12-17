@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { login } from '../actions'
 
-export const metadata: Metadata = { title: 'Sign in: Matchday' }
+export const metadata: Metadata = { title: 'Sign in: SharpEdge' }
 
 export default function LoginPage({ searchParams }: { searchParams: { error?: string } }) {
   return (

@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Matchday Terms of Service',
-  description: 'Terms governing use of Matchday.',
+  title: 'SharpEdge Terms of Service',
+  description: 'Terms governing use of SharpEdge.',
 }
 
 export default function TermsPage() {
@@ -13,7 +13,7 @@ export default function TermsPage() {
 
       <div className="mt-8 space-y-6 leading-relaxed">
         <Section title="The site">
-          Matchday shows live scores, standings and fixtures sourced from third-party football data providers
+          SharpEdge shows live scores, standings and fixtures sourced from third-party football data providers
           (currently football-data.org). We don&apos;t guarantee the accuracy or timeliness of any score, stat, or
           fixture shown — always check an official source before relying on it.
         </Section>
@@ -22,7 +22,7 @@ export default function TermsPage() {
           responsible for keeping your login credentials secure. No payment or billing is collected at this time.
         </Section>
         <Section title="Independent brand">
-          Matchday is an independent project and is not affiliated with, endorsed by, or connected to any league,
+          SharpEdge is an independent project and is not affiliated with, endorsed by, or connected to any league,
           club, competition, or broadcaster referenced on the site.
         </Section>
         <Section title="Acceptable use">
