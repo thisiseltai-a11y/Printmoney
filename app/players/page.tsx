@@ -38,14 +38,18 @@ function PlayerTable({ rows }: { rows: PlayerStatRow[] }) {
           <tr key={p.player_id}>
             <td className="py-2 text-ink">{p.player_name}</td>
             <td className="py-2">
-              <span className="flex items-center gap-2 text-muted">
-                {p.team_crest ? (
-                  <Image src={p.team_crest} alt="" width={16} height={16} className="h-4 w-4 object-contain" unoptimized />
-                ) : (
-                  <span className="h-4 w-4 rounded-full bg-raised" />
-                )}
-                <span className="truncate">{p.team_name ?? '—'}</span>
-              </span>
+              {p.team_id ? (
+                <Link href={`/teams/${p.team_id}`} className="flex items-center gap-2 text-muted hover:text-accent">
+                  {p.team_crest ? (
+                    <Image src={p.team_crest} alt="" width={16} height={16} className="h-4 w-4 object-contain" unoptimized />
+                  ) : (
+                    <span className="h-4 w-4 rounded-full bg-raised" />
+                  )}
+                  <span className="truncate">{p.team_name ?? '—'}</span>
+                </Link>
+              ) : (
+                <span className="text-muted">—</span>
+              )}
             </td>
             <td className="py-2 text-center text-muted">{p.position ?? '—'}</td>
             <td className="py-2 text-center text-muted">{p.appearances}</td>

@@ -123,7 +123,15 @@ export default async function ComparePage({
                 {ordered.map((p) => (
                   <th key={p.player_id} className="pb-3 text-center font-medium">
                     <div className="flex flex-col items-center gap-1">
-                      {p.team_crest ? (
+                      {p.team_id ? (
+                        <Link href={`/teams/${p.team_id}`} className="flex flex-col items-center gap-1 hover:text-accent">
+                          {p.team_crest ? (
+                            <Image src={p.team_crest} alt="" width={20} height={20} className="h-5 w-5 object-contain" unoptimized />
+                          ) : (
+                            <span className="h-5 w-5 rounded-full bg-raised" />
+                          )}
+                        </Link>
+                      ) : p.team_crest ? (
                         <Image src={p.team_crest} alt="" width={20} height={20} className="h-5 w-5 object-contain" unoptimized />
                       ) : (
                         <span className="h-5 w-5 rounded-full bg-raised" />
