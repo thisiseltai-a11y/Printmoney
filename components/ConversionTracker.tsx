@@ -10,9 +10,10 @@ declare global {
 }
 
 // Fires the Meta Pixel's CompleteRegistration event exactly once, right
-// after a brand-new player's first-ever Lichess login — the OAuth callback
-// route only appends ?new_signup=1 on that first signup, never on a
-// returning login, so this can't double-count a conversion. Strips the
+// after a brand-new account signs up — app/(auth)/actions.ts's signup()
+// only appends ?new_signup=1 when Supabase Auth actually created a new,
+// already-active session (not on login, not on a signup pending email
+// confirmation), so this can't double-count a conversion. Strips the
 // param from the URL immediately after so a refresh can't re-fire it.
 export default function ConversionTracker() {
   const router = useRouter()

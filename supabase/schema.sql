@@ -148,3 +148,18 @@ create table if not exists team_members (
 );
 create index if not exists team_members_team_idx on team_members (team_id);
 alter table team_members enable row level security;
+
+-- Matchday (replaces the chess product above — those tables are left in
+-- place, just unused, same as this project's car-marketplace tables before
+-- them). Accounts now go through Supabase Auth (auth.users), not a custom
+-- players/sessions table. This profiles table is additive — not required
+-- for sign-up/login to work, just somewhere to record a plan tier once a
+-- paid tier exists, without another migration then.
+create table if not exists profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  plan text not null default 'free',
+  created_at timestamptz not null default now()
+);
+alter table profiles enable row level security;
+create policy if not exists "Users can read their own profile" on profiles
+  for select using (auth.uid() = id);

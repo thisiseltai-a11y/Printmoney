@@ -2,13 +2,10 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import localFont from 'next/font/local'
 import { Analytics } from '@vercel/analytics/next'
-import Navbar from '@/components/Navbar'
-import BottomNav from '@/components/BottomNav'
-import Footer from '@/components/Footer'
+import AppShell from '@/components/layout/AppShell'
 import MetaPixel from '@/components/MetaPixel'
 import ConversionTracker from '@/components/ConversionTracker'
-import { getCurrentPlayer } from '@/lib/session'
-import { PRIZE_AMOUNT_USD } from '@/config/site'
+import { getCurrentUser } from '@/lib/supabase/server'
 import './globals.css'
 
 // Self-hosted (not next/font/google): the build shouldn't depend on reaching
@@ -29,32 +26,25 @@ const inter = localFont({
 })
 
 export const metadata: Metadata = {
-  title: `Rokade: Free weekly chess tournament. Win $${PRIZE_AMOUNT_USD}.`,
-  description: `Play on Lichess, climb the leaderboard, bring your team. Rokade runs a free weekly chess arena with a $${PRIZE_AMOUNT_USD} prize for the top eligible player.`,
-  keywords: 'Lichess tournament, online chess tournament, weekly chess arena, chess leaderboard, chess teams',
+  title: 'Matchday: live football scores, standings & stats',
+  description:
+    'Live scores, standings, fixtures and team stats across the Premier League, Champions League, La Liga, Serie A, Bundesliga and Ligue 1.',
+  keywords: 'football scores, live scores, league standings, fixtures, football stats',
   openGraph: {
-    title: `Rokade: Free weekly chess tournament. Win $${PRIZE_AMOUNT_USD}.`,
-    description: 'Play on Lichess, climb the leaderboard, bring your team.',
+    title: 'Matchday: live football scores, standings & stats',
+    description: 'Live scores, standings, fixtures and team stats.',
     type: 'website',
-    url: 'https://rokadechess.com',
   },
   metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || 'https://rokadechess.com'),
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const player = await getCurrentPlayer()
+  const user = await getCurrentUser()
 
   return (
     <html lang="en" className={`${grotesk.variable} ${inter.variable}`}>
       <body className="bg-bg font-sans text-ink antialiased">
-        <div className="flex min-h-screen flex-col">
-          <Navbar player={player} />
-          <div className="flex flex-1 flex-col pb-20 sm:pb-0">
-            <main className="flex-1">{children}</main>
-            <Footer />
-          </div>
-        </div>
-        <BottomNav />
+        <AppShell userEmail={user?.email ?? null}>{children}</AppShell>
         <Analytics />
         <MetaPixel />
         <Suspense fallback={null}>

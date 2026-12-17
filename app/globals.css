@@ -4,107 +4,33 @@
 
 @layer components {
   .field-input {
-    @apply h-12 w-full rounded-sm border border-line bg-raised px-4 py-3 text-sm text-ink outline-none transition focus:border-lime;
+    @apply h-12 w-full rounded-sm border border-line bg-raised px-4 py-3 text-sm text-ink outline-none transition focus:border-accent;
   }
   .card-lift {
     @apply transition duration-200 ease-out hover:-translate-y-0.5 hover:shadow-card-hover;
   }
 }
 
-/* ─── ambient background wash (old amber-lounge hero, now unused) ───── */
-.ambient-glow {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  z-index: 0;
-  background: radial-gradient(ellipse 900px 420px at 30% -10%, rgba(232, 163, 61, 0.1), transparent 60%);
-}
-
-/* A faint accent glow behind the new hero — enough to lift the charcoal
+/* A faint accent glow behind hero/dashboard panels — lifts the navy
    background off flat black without competing with the accent color. */
-.ambient-glow-lime {
+.ambient-glow-accent {
   position: absolute;
   inset: 0;
   pointer-events: none;
   overflow: hidden;
   z-index: 0;
-  background: radial-gradient(ellipse 900px 420px at 30% -10%, rgba(235, 166, 68, 0.08), transparent 60%);
+  background: radial-gradient(ellipse 900px 420px at 30% -10%, rgba(59, 130, 246, 0.1), transparent 60%);
 }
 
 html {
   scroll-behavior: smooth;
 }
 body {
-  background: #121315;
+  background: #0b0e14;
 }
 
 /* ─── scrollbar (keep it in-theme) ──────────────────────────── */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: #121315; }
-::-webkit-scrollbar-thumb { background: #2E3135; border-radius: 6px; }
-::-webkit-scrollbar-thumb:hover { background: #3A3F44; }
-
-/* ─── interactive daily puzzle (chessground) ────────────────── */
-/* Chessground's own base.css + cburnett piece CSS are imported in
-   PuzzleBoard.tsx. We skip its bundled board-theme CSS and draw the
-   checkerboard ourselves so it matches MiniBoard's wood-tone palette. */
-.puzzle-board-wrap cg-board {
-  background-color: #e7dcc2;
-  background-image: repeating-conic-gradient(#e7dcc2 0% 25%, #c98a3d 0% 50%);
-  background-size: 25% 25%;
-}
-
-/* The move-dest/last-move/selected/check square highlights chessground relies
-   on live only in its bundled board-theme CSS (e.g. chessground.brown.css),
-   which we don't import since it also carries its own board background image
-   that would fight the wood-tone checkerboard above. So the highlight rules
-   are reproduced here on their own (same values as chessground's brown theme). */
-.puzzle-board-wrap cg-board square.move-dest {
-  background: radial-gradient(rgba(20, 85, 30, 0.5) 22%, #208530 0, rgba(0, 0, 0, 0.3) 0, rgba(0, 0, 0, 0) 0);
-}
-.puzzle-board-wrap cg-board square.premove-dest {
-  background: radial-gradient(rgba(20, 30, 85, 0.5) 22%, #203085 0, rgba(0, 0, 0, 0.3) 0, rgba(0, 0, 0, 0) 0);
-}
-.puzzle-board-wrap cg-board square.oc.move-dest {
-  background: radial-gradient(transparent 0%, transparent 80%, rgba(20, 85, 0, 0.3) 80%);
-}
-.puzzle-board-wrap cg-board square.oc.premove-dest {
-  background: radial-gradient(transparent 0%, transparent 80%, rgba(20, 30, 85, 0.2) 80%);
-}
-.puzzle-board-wrap cg-board square.move-dest:hover,
-.puzzle-board-wrap cg-board square.move-dest.hover {
-  background: rgba(20, 85, 30, 0.3);
-}
-.puzzle-board-wrap cg-board square.premove-dest:hover,
-.puzzle-board-wrap cg-board square.premove-dest.hover {
-  background: rgba(20, 30, 85, 0.2);
-}
-.puzzle-board-wrap cg-board square.last-move {
-  background-color: rgba(155, 199, 0, 0.41);
-}
-.puzzle-board-wrap cg-board square.selected {
-  background-color: rgba(20, 85, 30, 0.5);
-}
-.puzzle-board-wrap cg-board square.check {
-  background: radial-gradient(
-    ellipse at center,
-    rgba(255, 0, 0, 1) 0%,
-    rgba(231, 0, 0, 1) 25%,
-    rgba(169, 0, 0, 0) 89%,
-    rgba(158, 0, 0, 0) 100%
-  );
-}
-.puzzle-board-wrap cg-board square.current-premove {
-  background-color: rgba(20, 30, 85, 0.5);
-}
-
-@keyframes puzzle-shake {
-  10%, 90% { transform: translateX(-1px); }
-  20%, 80% { transform: translateX(2px); }
-  30%, 50%, 70% { transform: translateX(-4px); }
-  40%, 60% { transform: translateX(4px); }
-}
-.puzzle-shake {
-  animation: puzzle-shake 0.5s both;
-}
+::-webkit-scrollbar-track { background: #0b0e14; }
+::-webkit-scrollbar-thumb { background: #262c3d; border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: #333a50; }
