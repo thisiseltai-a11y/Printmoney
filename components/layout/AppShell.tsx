@@ -3,14 +3,17 @@
 import { useState } from 'react'
 import Sidebar from './Sidebar'
 import Topbar from './Topbar'
+import BottomNav from './BottomNav'
 import Footer from '@/components/Footer'
 
 export default function AppShell({
   userEmail,
+  username,
   season,
   children,
 }: {
   userEmail: string | null
+  username: string | null
   season: number
   children: React.ReactNode
 }) {
@@ -18,12 +21,13 @@ export default function AppShell({
 
   return (
     <div className="flex min-h-screen">
-      <Sidebar mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
-      <div className="flex min-h-screen flex-1 flex-col">
-        <Topbar userEmail={userEmail} season={season} onMenuClick={() => setMobileOpen(true)} />
+      <Sidebar mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} username={username} />
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col pb-16 sm:pb-0">
+        <Topbar userEmail={userEmail} username={username} season={season} onMenuClick={() => setMobileOpen(true)} />
         <main className="flex-1">{children}</main>
         <Footer />
       </div>
+      <BottomNav username={username} />
     </div>
   )
 }

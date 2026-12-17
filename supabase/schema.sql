@@ -247,3 +247,207 @@ alter table fd_sync_queue add column if not exists featured boolean not null def
 drop index if exists fd_sync_queue_pending_idx;
 create index if not exists fd_sync_queue_pending_idx on fd_sync_queue (competition_code, processed, featured) where not processed;
 alter table fd_sync_queue enable row level security;
+
+-- SharpEdge prediction/community platform. Additive only — nothing above
+-- this line is touched. All reads/writes from server code go through the
+-- service-role client (lib/supabase.ts's getSupabase()), same as every
+-- table above, so RLS stays enabled-with-no-policy ("default deny") except
+-- on `messages`, which also needs to be readable directly by the browser's
+-- anon-key client for Supabase Realtime (lib/supabase/client.ts) — guests
+-- can read live match chat without a server round-trip per message.
+
+-- One row per registered user, keyed to Supabase Auth. Separate from
+-- `profiles` (plan tier) so a rename/rework of one doesn't touch the other.
+-- `username` is the public handle shown everywhere (profile URLs, chat,
+-- leaderboards) — auth.users has only an email, which is never shown
+-- publicly.
+create table if not exists user_profiles (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  username text not null unique,
+  avatar_url text,
+  bio text,
+  favorite_team_id integer,
+  favorite_team_name text,
+  created_at timestamptz not null default now()
+);
+create index if not exists user_profiles_username_idx on user_profiles (lower(username));
+alter table user_profiles enable row level security;
+
+-- A predictable question with a resolvable outcome. `category` covers the
+-- vision doc's four kinds (match-tied, player, season, trending topic).
+-- `resolution_mode` is honest about what football-data.org can and can't
+-- confirm: 'automatic' only for things resolvable from match results/final
+-- standings (see lib/predictions.ts); everything else is 'manual' and
+-- surfaces in an admin resolution queue rather than faking automation.
+create table if not exists predictions (
+  id bigint generated always as identity primary key,
+  sport text not null default 'football',
+  category text not null check (category in ('match', 'player', 'season', 'topic')),
+  template_key text,
+  title text not null,
+  description text,
+  resolution_criteria text not null,
+  resolution_mode text not null check (resolution_mode in ('automatic', 'manual')),
+  competition_code text,
+  related_match_id integer,
+  opens_at timestamptz not null default now(),
+  closes_at timestamptz not null,
+  status text not null default 'scheduled'
+    check (status in ('scheduled', 'open', 'locked', 'awaiting_resolution', 'resolved', 'voided')),
+  resolved_option_id bigint,
+  resolved_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists predictions_status_idx on predictions (status, closes_at);
+create index if not exists predictions_match_idx on predictions (related_match_id) where related_match_id is not null;
+create index if not exists predictions_category_idx on predictions (category, closes_at desc);
+-- One row per (match, template) — lib/predictions.ts's ensurePredictionsForMatch
+-- checks this before inserting, but the constraint is what actually
+-- prevents a duplicate under concurrent requests.
+create unique index if not exists predictions_match_template_idx
+  on predictions (related_match_id, template_key) where related_match_id is not null;
+alter table predictions enable row level security;
+
+-- Selectable outcomes for a prediction (Yes/No, Home/Draw/Away, or a
+-- multi-choice list) — one shape handles all of them.
+create table if not exists prediction_options (
+  id bigint generated always as identity primary key,
+  prediction_id bigint not null references predictions (id) on delete cascade,
+  label text not null,
+  sort_order integer not null default 0
+);
+create index if not exists prediction_options_prediction_idx on prediction_options (prediction_id, sort_order);
+alter table prediction_options enable row level security;
+
+-- Deferred FK (predictions.resolved_option_id references an option on the
+-- same prediction) — added after both tables exist.
+alter table predictions drop constraint if exists predictions_resolved_option_fkey;
+alter table predictions add constraint predictions_resolved_option_fkey
+  foreign key (resolved_option_id) references prediction_options (id) on delete set null;
+
+-- One active vote per user per prediction (the unique constraint is what
+-- actually enforces this — never just app logic). Voting again before
+-- `closes_at` is an update, not a new row; lib/predictions.ts rejects any
+-- write once the prediction is locked/closed, checked server-side against
+-- `predictions.closes_at`/`status`, never trusting the client.
+create table if not exists prediction_votes (
+  id bigint generated always as identity primary key,
+  prediction_id bigint not null references predictions (id) on delete cascade,
+  option_id bigint not null references prediction_options (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (prediction_id, user_id)
+);
+create index if not exists prediction_votes_option_idx on prediction_votes (option_id);
+create index if not exists prediction_votes_user_idx on prediction_votes (user_id);
+alter table prediction_votes enable row level security;
+
+-- One discussion room per match or per prediction. `subject_id` is the
+-- football-data.org match id (for 'match') or this app's predictions.id
+-- (for 'prediction') — not a foreign key, since it points at two different
+-- id spaces depending on subject_type.
+create table if not exists discussion_rooms (
+  id bigint generated always as identity primary key,
+  subject_type text not null check (subject_type in ('match', 'prediction')),
+  subject_id text not null,
+  created_at timestamptz not null default now(),
+  unique (subject_type, subject_id)
+);
+alter table discussion_rooms enable row level security;
+
+-- Chat messages. `deleted_at` is a soft delete (moderation hides content
+-- without destroying the audit trail). Readable by anyone, including via
+-- the browser's anon-key Realtime subscription — guests can read live
+-- match chat without an account. Inserts always go through a server action
+-- (service role), never a direct client insert, so rate-limiting/mute/
+-- block checks can't be bypassed — no public insert policy below.
+create table if not exists messages (
+  id bigint generated always as identity primary key,
+  room_id bigint not null references discussion_rooms (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  body text not null,
+  created_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+create index if not exists messages_room_idx on messages (room_id, created_at);
+alter table messages enable row level security;
+drop policy if exists "Anyone can read messages" on messages;
+create policy "Anyone can read messages" on messages for select using (true);
+
+create table if not exists message_reactions (
+  id bigint generated always as identity primary key,
+  message_id bigint not null references messages (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  emoji text not null,
+  created_at timestamptz not null default now(),
+  unique (message_id, user_id, emoji)
+);
+create index if not exists message_reactions_message_idx on message_reactions (message_id);
+alter table message_reactions enable row level security;
+
+-- User-submitted reports (messages or other users) — a moderation queue to
+-- build later, not an automated action; `resolved` is set by whoever
+-- reviews it.
+create table if not exists reports (
+  id bigint generated always as identity primary key,
+  reporter_id uuid not null references auth.users (id) on delete cascade,
+  target_type text not null check (target_type in ('message', 'user')),
+  target_id text not null,
+  reason text not null,
+  created_at timestamptz not null default now(),
+  resolved boolean not null default false
+);
+create index if not exists reports_unresolved_idx on reports (resolved, created_at) where not resolved;
+alter table reports enable row level security;
+
+create table if not exists user_blocks (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  blocked_user_id uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (user_id, blocked_user_id)
+);
+alter table user_blocks enable row level security;
+
+create table if not exists user_mutes (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  muted_user_id uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (user_id, muted_user_id)
+);
+alter table user_mutes enable row level security;
+
+-- Schema now, UI later (per the phased rollout) — following relationships
+-- between public profiles.
+create table if not exists followers (
+  id bigint generated always as identity primary key,
+  follower_id uuid not null references auth.users (id) on delete cascade,
+  followee_id uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (follower_id, followee_id)
+);
+create index if not exists followers_followee_idx on followers (followee_id);
+alter table followers enable row level security;
+
+-- Friend-competition groups — schema now, UI later. `invite_code` is a
+-- short unguessable token for shareable invite links.
+create table if not exists groups (
+  id bigint generated always as identity primary key,
+  name text not null,
+  invite_code text not null unique,
+  created_by uuid references auth.users (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+alter table groups enable row level security;
+
+create table if not exists group_members (
+  id bigint generated always as identity primary key,
+  group_id bigint not null references groups (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  joined_at timestamptz not null default now(),
+  unique (group_id, user_id)
+);
+create index if not exists group_members_group_idx on group_members (group_id);
+alter table group_members enable row level security;

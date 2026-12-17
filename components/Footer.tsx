@@ -1,11 +1,12 @@
 import Link from 'next/link'
+import { SITE_NAME } from '@/config/site'
 
 export default function Footer() {
   return (
     <footer className="border-t border-line">
       <div className="mx-auto max-w-6xl px-6 py-8 text-sm text-muted">
         <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
-          <p>© {new Date().getFullYear()} SharpEdge. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} {SITE_NAME}. All rights reserved.</p>
           <div className="flex gap-6">
             <Link href="/contact" className="transition hover:text-ink">
               Contact
@@ -19,9 +20,10 @@ export default function Footer() {
           </div>
         </div>
         <p className="mt-4 text-center text-xs text-muted/70 sm:text-left">
-          Match data provided by football-data.org. SharpEdge is an
-          independent project and is not affiliated with any league, club,
-          or broadcaster.
+          Match data provided by football-data.org. {SITE_NAME} is a free
+          community prediction platform — not a sportsbook or betting
+          service — and is not affiliated with any league, club, or
+          broadcaster.
         </p>
       </div>
     </footer>

@@ -23,6 +23,11 @@ const config: Config = {
         critical: '#dc3c3d',
         // Diverging "against" pole for the goals-scored-vs-conceded chart.
         chartRed: '#eb6263',
+        // Live-match indicator (badges/dots) — distinct from critical/red so
+        // "live" never reads as an error state.
+        live: '#F43F5E',
+        // Leaderboard rank / achievement accent (gold-ish), used sparingly.
+        achievement: '#EABF69',
       },
       fontFamily: {
         grotesk: ['var(--font-grotesk)', 'system-ui', 'sans-serif'],

@@ -4,11 +4,24 @@ import { notFound } from 'next/navigation'
 import { footballDataConfigured, getMatch, getTeamSeasonMatches } from '@/lib/footballData'
 import { currentSeason } from '@/lib/footballDataSync'
 import { computeHomeAwaySplit, computeSeasonOverview, recentForm } from '@/lib/teamAnalytics'
+import {
+  ensurePredictionsForMatch,
+  resolveMatchPredictions,
+  getPredictionsForMatch,
+  getPredictionParticipation,
+  getUserVote,
+} from '@/lib/predictions'
+import { ensureDiscussionRoom, getRoomMessages } from '@/lib/chat'
+import { getCurrentUser } from '@/lib/supabase/server'
+import { getUsername } from '@/lib/userProfiles'
 import ConnectDataNotice from '@/components/ConnectDataNotice'
 import FetchError from '@/components/football/FetchError'
 import MatchTimeline from '@/components/football/MatchTimeline'
 import MatchLineups from '@/components/football/MatchLineups'
+import MatchTabs from '@/components/football/MatchTabs'
 import TeamHeadToHead, { type HeadToHeadTeam } from '@/components/football/TeamHeadToHead'
+import PredictionCard from '@/components/predictions/PredictionCard'
+import ChatRoom from '@/components/chat/ChatRoom'
 
 const LIVE_STATUSES = new Set(['IN_PLAY', 'PAUSED'])
 
@@ -37,8 +50,41 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
   const isFinished = match.status === 'FINISHED'
   const hasScore = match.score.fullTime.home !== null
   const hasEvents = (match.goals?.length ?? 0) > 0 || (match.bookings?.length ?? 0) > 0 || (match.substitutions?.length ?? 0) > 0
+  const path = `/matches/${params.id}`
 
-  const season = currentSeason()
+  const [user, season] = await Promise.all([getCurrentUser(), Promise.resolve(currentSeason())])
+  const username = user ? await getUsername(user.id) : null
+
+  // Idempotent — generates predictions the first time this match is
+  // viewed and resolves them once it's finished, without needing a
+  // frequent background job (see lib/predictions.ts).
+  try {
+    // competitionCode isn't returned on a single match's own detail fetch
+    // (only `competition.name`/`id`) — null is fine here, it's purely
+    // informational on the predictions row, never used for resolution.
+    await ensurePredictionsForMatch(match, null)
+    if (isFinished) await resolveMatchPredictions(match)
+  } catch {
+    // best-effort — never block the page on this
+  }
+
+  const predictions = await getPredictionsForMatch(match.id)
+  const predictionData = await Promise.all(
+    predictions.map(async (p) => ({
+      prediction: p,
+      participation: await getPredictionParticipation(p.id),
+      userVoteOptionId: user ? await getUserVote(p.id, user.id) : null,
+    }))
+  )
+
+  const roomId = await ensureDiscussionRoom('match', match.id)
+  const messages = roomId ? await getRoomMessages(roomId, 50) : []
+
+  const winnerPrediction = predictionData.find((pd) => pd.prediction.templateKey === 'match_winner')
+  const myPredictionLabel = winnerPrediction?.userVoteOptionId
+    ? winnerPrediction.prediction.options.find((o) => o.id === winnerPrediction.userVoteOptionId)?.label ?? null
+    : null
+
   const [homeSeason, awaySeason] = await Promise.all([
     getTeamSeasonMatches(match.homeTeam.id, season),
     getTeamSeasonMatches(match.awayTeam.id, season),
@@ -70,32 +116,10 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
     }
   }
 
-  return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      {match.competition && <p className="text-center text-sm text-muted">{match.competition.name}</p>}
-      <div className="mt-4 flex items-center justify-center gap-6 rounded-card border border-line bg-panel p-8">
-        <TeamHeader team={match.homeTeam} />
-
-        <div className="flex flex-col items-center">
-          {hasScore ? (
-            <span className={`text-3xl font-bold ${isLive ? 'text-accent' : 'text-ink'}`}>
-              {match.score.fullTime.home} – {match.score.fullTime.away}
-            </span>
-          ) : (
-            <span className="text-lg font-semibold text-ink">
-              {new Date(match.utcDate).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
-            </span>
-          )}
-          <span className="mt-1 text-xs font-semibold uppercase tracking-wide text-muted">
-            {isLive ? <span className="text-accent">Live</span> : isFinished ? 'Full time' : match.status}
-          </span>
-        </div>
-
-        <TeamHeader team={match.awayTeam} />
-      </div>
-
+  const overviewContent = (
+    <>
       {isFinished && (
-        <section className="mt-6 rounded-card border border-line bg-panel p-6">
+        <section className="rounded-card border border-line bg-panel p-6">
           <h2 className="text-sm font-semibold text-ink">Match events</h2>
           <p className="mt-1 text-xs text-muted">
             Goals, cards and substitutions. This data source doesn&apos;t provide possession or shot stats for any
@@ -116,19 +140,97 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
         </section>
       )}
 
-      <section className="mt-6 rounded-card border border-line bg-panel p-6">
-        <h2 className="text-sm font-semibold text-ink">Team comparison</h2>
-        <p className="mt-1 text-xs text-muted">
-          {isFinished ? "Both teams' form this season." : 'Pre-match form for both teams this season.'}
+      {!isFinished && !hasEvents && (
+        <section className="rounded-card border border-line bg-panel p-6 text-center text-sm text-muted">
+          Match details will appear here once the fixture is underway. Make your predictions in the meantime.
+        </section>
+      )}
+    </>
+  )
+
+  const predictionsContent = (
+    <div className="space-y-4">
+      {predictionData.length === 0 ? (
+        <p className="rounded-card border border-line bg-panel px-4 py-10 text-center text-sm text-muted">
+          No predictions available for this match yet.
         </p>
-        <div className="mt-4">
-          {headToHead ? (
-            <TeamHeadToHead home={headToHead.home} away={headToHead.away} />
+      ) : (
+        predictionData.map(({ prediction, participation, userVoteOptionId }) => (
+          <div key={prediction.id} className="rounded-card border border-line bg-panel p-4">
+            <PredictionCard
+              prediction={prediction}
+              participation={participation}
+              userVoteOptionId={userVoteOptionId}
+              isAuthenticated={!!user}
+              path={path}
+            />
+          </div>
+        ))
+      )}
+    </div>
+  )
+
+  const statsContent = (
+    <section className="rounded-card border border-line bg-panel p-6">
+      <h2 className="text-sm font-semibold text-ink">Team comparison</h2>
+      <p className="mt-1 text-xs text-muted">
+        {isFinished ? "Both teams' form this season." : 'Pre-match form for both teams this season.'}
+      </p>
+      <div className="mt-4">
+        {headToHead ? (
+          <TeamHeadToHead home={headToHead.home} away={headToHead.away} />
+        ) : (
+          <p className="py-6 text-center text-sm text-muted">Not enough synced data yet to compare these teams.</p>
+        )}
+      </div>
+    </section>
+  )
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      {match.competition && <p className="text-center text-sm text-muted">{match.competition.name}</p>}
+      <div className="mt-4 flex items-center justify-center gap-6 rounded-card border border-line bg-panel p-8">
+        <TeamHeader team={match.homeTeam} />
+
+        <div className="flex flex-col items-center">
+          {hasScore ? (
+            <span className={`text-3xl font-bold ${isLive ? 'text-live' : 'text-ink'}`}>
+              {match.score.fullTime.home} – {match.score.fullTime.away}
+            </span>
           ) : (
-            <p className="py-6 text-center text-sm text-muted">Not enough synced data yet to compare these teams.</p>
+            <span className="text-lg font-semibold text-ink">
+              {new Date(match.utcDate).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+            </span>
           )}
+          <span className="mt-1 text-xs font-semibold uppercase tracking-wide text-muted">
+            {isLive ? <span className="text-live">Live</span> : isFinished ? 'Full time' : match.status}
+          </span>
         </div>
-      </section>
+
+        <TeamHeader team={match.awayTeam} />
+      </div>
+
+      <div className="mt-6">
+        <MatchTabs
+          overview={overviewContent}
+          predictions={predictionsContent}
+          stats={statsContent}
+          chat={
+            roomId ? (
+              <ChatRoom
+                roomId={roomId}
+                initialMessages={messages}
+                isAuthenticated={!!user}
+                predictionLabel={myPredictionLabel}
+                path={path}
+                viewer={user && username ? { userId: user.id, username } : null}
+              />
+            ) : (
+              <p className="text-sm text-muted">Chat isn&apos;t available right now.</p>
+            )
+          }
+        />
+      </div>
     </div>
   )
 }

@@ -126,6 +126,7 @@ export interface Match {
   score: {
     winner: string | null
     fullTime: { home: number | null; away: number | null }
+    halfTime?: { home: number | null; away: number | null }
   }
   competition?: { id: number; name: string; emblem: string | null }
   venue?: string | null
@@ -202,10 +203,23 @@ function toDateParam(d: Date): string {
   return d.toISOString().slice(0, 10)
 }
 
+// football-data.org marks a fixture SCHEDULED when only the date is known
+// and TIMED once kickoff time is confirmed — most real-world fixtures a few
+// days to a couple weeks out are TIMED, not SCHEDULED. Filtering on
+// status=SCHEDULED alone (the previous version of both functions below)
+// silently dropped almost every real upcoming match. Fetching the date
+// window with no status filter and excluding only the terminal statuses
+// client-side is the fix: "upcoming" means "not decided yet", not "one
+// specific status value".
+const TERMINAL_STATUSES = new Set(['FINISHED', 'POSTPONED', 'CANCELLED', 'SUSPENDED', 'AWARDED'])
+function isUpcoming(m: Match): boolean {
+  return !TERMINAL_STATUSES.has(m.status)
+}
+
 // football-data.org's own ordering/limit behavior for /teams/{id}/matches
 // without explicit filters isn't reliable enough to trust blindly (the
 // window could miss an upcoming fixture further out than expected) — so
-// this fetches scheduled matches in a bounded date window and sorts/slices
+// this fetches matches in a bounded date window and sorts/slices/filters
 // client-side instead of trusting the API's default order.
 export async function getUpcomingMatches(id: number | string): Promise<{ rows: Match[]; error: string | null }> {
   const today = new Date()
@@ -213,15 +227,35 @@ export async function getUpcomingMatches(id: number | string): Promise<{ rows: M
   twoMonthsOut.setDate(twoMonthsOut.getDate() + 60)
 
   const { data, error } = await fdFetch<{ matches: Match[] }>(
-    `/teams/${id}/matches?status=SCHEDULED&dateFrom=${toDateParam(today)}&dateTo=${toDateParam(twoMonthsOut)}`,
+    `/teams/${id}/matches?dateFrom=${toDateParam(today)}&dateTo=${toDateParam(twoMonthsOut)}`,
     5 * 60
   )
-  const rows = (data?.matches ?? []).slice().sort((a, b) => new Date(a.utcDate).getTime() - new Date(b.utcDate).getTime()).slice(0, 5)
+  const rows = (data?.matches ?? [])
+    .filter(isUpcoming)
+    .slice()
+    .sort((a, b) => new Date(a.utcDate).getTime() - new Date(b.utcDate).getTime())
+    .slice(0, 5)
+  return { rows, error }
+}
+
+// FINISHED is an exact, unambiguous status (unlike SCHEDULED/TIMED above),
+// so this can filter on it directly — used for "recently resolved"
+// sections and for sweeping finished matches for prediction resolution.
+export async function getRecentFinishedMatches(code: string, days = 3): Promise<{ rows: Match[]; error: string | null }> {
+  const today = new Date()
+  const windowStart = new Date(today)
+  windowStart.setDate(windowStart.getDate() - days)
+
+  const { data, error } = await fdFetch<{ matches: Match[] }>(
+    `/competitions/${code}/matches?status=FINISHED&dateFrom=${toDateParam(windowStart)}&dateTo=${toDateParam(today)}`,
+    5 * 60
+  )
+  const rows = (data?.matches ?? []).slice().sort((a, b) => new Date(b.utcDate).getTime() - new Date(a.utcDate).getTime())
   return { rows, error }
 }
 
 // Mirrors the per-team getUpcomingMatches above: explicit dateFrom/dateTo
-// and client-side sort/slice, never trusting the API's default
+// and client-side sort/slice/filter, never trusting the API's default
 // ordering/limit for a competition-wide matches list either.
 export async function getUpcomingLeagueMatches(code: string, days = 5): Promise<{ rows: Match[]; error: string | null }> {
   const today = new Date()
@@ -229,10 +263,13 @@ export async function getUpcomingLeagueMatches(code: string, days = 5): Promise<
   windowEnd.setDate(windowEnd.getDate() + days)
 
   const { data, error } = await fdFetch<{ matches: Match[] }>(
-    `/competitions/${code}/matches?status=SCHEDULED&dateFrom=${toDateParam(today)}&dateTo=${toDateParam(windowEnd)}`,
+    `/competitions/${code}/matches?dateFrom=${toDateParam(today)}&dateTo=${toDateParam(windowEnd)}`,
     5 * 60
   )
-  const rows = (data?.matches ?? []).slice().sort((a, b) => new Date(a.utcDate).getTime() - new Date(b.utcDate).getTime())
+  const rows = (data?.matches ?? [])
+    .filter(isUpcoming)
+    .slice()
+    .sort((a, b) => new Date(a.utcDate).getTime() - new Date(b.utcDate).getTime())
   return { rows, error }
 }
 
@@ -276,6 +313,16 @@ export async function getTeamStanding(teamId: number): Promise<{ standing: TeamS
   }
 
   return { standing: null, error: errors[0] ?? null }
+}
+
+// Across all supported competitions at once — used by the Live Matches
+// page/strip, where "what's live right now" matters more than which
+// competition it's in.
+export async function getLiveMatches(): Promise<{ rows: Match[]; error: string | null }> {
+  const results = await Promise.all(SUPPORTED_COMPETITIONS.map((c) => getMatches(c.code, 'LIVE')))
+  const rows = results.flatMap((r) => r.rows).sort((a, b) => new Date(a.utcDate).getTime() - new Date(b.utcDate).getTime())
+  const error = results.map((r) => r.error).find((e) => !!e) ?? null
+  return { rows, error }
 }
 
 export async function getMatch(id: number | string): Promise<{ match: Match | null; error: string | null }> {

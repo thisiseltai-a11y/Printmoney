@@ -6,7 +6,9 @@ import AppShell from '@/components/layout/AppShell'
 import MetaPixel from '@/components/MetaPixel'
 import ConversionTracker from '@/components/ConversionTracker'
 import { getCurrentUser } from '@/lib/supabase/server'
+import { getUsername } from '@/lib/userProfiles'
 import { currentSeason } from '@/lib/footballDataSync'
+import { SITE_NAME } from '@/config/site'
 import './globals.css'
 
 // Self-hosted (not next/font/google): the build shouldn't depend on reaching
@@ -27,13 +29,13 @@ const inter = localFont({
 })
 
 export const metadata: Metadata = {
-  title: 'SharpEdge: football scores, standings & player analysis',
+  title: `${SITE_NAME}: football predictions, live scores & fan community`,
   description:
-    'Live scores, standings, fixtures and team stats across the Premier League, La Liga and the Champions League.',
-  keywords: 'football scores, live scores, league standings, fixtures, football stats, player comparison',
+    'Predict match outcomes, see what other fans think, follow live scores and discuss football with the community — free, no betting involved.',
+  keywords: 'football predictions, score predictions, football community, live scores, league standings, football stats',
   openGraph: {
-    title: 'SharpEdge: football scores, standings & player analysis',
-    description: 'Live scores, standings, fixtures and team stats.',
+    title: `${SITE_NAME}: football predictions, live scores & fan community`,
+    description: 'Predict match outcomes, see what other fans think, and discuss football live.',
     type: 'website',
   },
   metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || 'https://rokadechess.com'),
@@ -41,11 +43,12 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser()
+  const username = user ? await getUsername(user.id) : null
 
   return (
     <html lang="en" className={`${grotesk.variable} ${inter.variable}`}>
       <body className="bg-bg font-sans text-ink antialiased">
-        <AppShell userEmail={user?.email ?? null} season={currentSeason()}>
+        <AppShell userEmail={user?.email ?? null} username={username} season={currentSeason()}>
           {children}
         </AppShell>
         <Analytics />

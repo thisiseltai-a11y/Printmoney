@@ -12,7 +12,7 @@ import { computeMatchWinProbability } from '@/lib/matchPrediction'
 import ConnectDataNotice from '@/components/ConnectDataNotice'
 import MatchupTeamPicker from '@/components/football/MatchupTeamPicker'
 import TeamHeadToHead, { type HeadToHeadTeam } from '@/components/football/TeamHeadToHead'
-import MatchProbabilityBars from '@/components/football/MatchProbabilityBars'
+import PercentageBars from '@/components/predictions/PercentageBars'
 
 export default async function MatchupPage({ searchParams }: { searchParams: { home?: string; away?: string } }) {
   if (!footballDataConfigured()) {
@@ -97,11 +97,13 @@ export default async function MatchupPage({ searchParams }: { searchParams: { ho
         <section className="mt-6 rounded-card border border-line bg-panel p-6">
           {probability && (
             <div className="mb-6">
-              <MatchProbabilityBars
-                probability={probability}
-                homeLabel={comparison.home.name.split(' ')[0]}
-                awayLabel={comparison.away.name.split(' ')[0]}
-                source="model"
+              <PercentageBars
+                options={[
+                  { label: comparison.home.name.split(' ')[0], pct: probability.homePct },
+                  { label: 'Draw', pct: probability.drawPct },
+                  { label: comparison.away.name.split(' ')[0], pct: probability.awayPct },
+                ]}
+                caption="Estimated from this season's stats — not a community prediction or betting odds"
               />
             </div>
           )}

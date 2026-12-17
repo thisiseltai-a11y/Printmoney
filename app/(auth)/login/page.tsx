@@ -4,12 +4,24 @@ import { login } from '../actions'
 
 export const metadata: Metadata = { title: 'Sign in: SharpEdge' }
 
-export default function LoginPage({ searchParams }: { searchParams: { error?: string } }) {
+export default function LoginPage({
+  searchParams,
+}: {
+  searchParams: { error?: string; return?: string; vote?: string }
+}) {
+  const carryParams = new URLSearchParams()
+  if (searchParams.return) carryParams.set('return', searchParams.return)
+  if (searchParams.vote) carryParams.set('vote', searchParams.vote)
+  const signupHref = carryParams.toString() ? `/signup?${carryParams.toString()}` : '/signup'
+
   return (
     <div className="mx-auto flex max-w-sm flex-col px-6 py-16">
       <h1 className="font-grotesk text-2xl font-semibold text-ink">Sign in</h1>
       <p className="mt-1 text-sm text-muted">
-        No account? <Link href="/signup" className="text-accent hover:underline">Sign up</Link>
+        No account?{' '}
+        <Link href={signupHref} className="text-accent hover:underline">
+          Sign up
+        </Link>
       </p>
 
       {searchParams.error && (
@@ -19,6 +31,8 @@ export default function LoginPage({ searchParams }: { searchParams: { error?: st
       )}
 
       <form action={login} className="mt-6 space-y-4">
+        <input type="hidden" name="return" value={searchParams.return ?? ''} />
+        <input type="hidden" name="vote" value={searchParams.vote ?? ''} />
         <div>
           <label htmlFor="email" className="mb-1 block text-xs font-medium text-muted">
             Email

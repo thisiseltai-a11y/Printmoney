@@ -1,42 +1,30 @@
 'use client'
 
-import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  LayoutDashboard,
-  Users,
-  GitCompare,
+  Compass,
+  Radio,
+  CalendarClock,
+  ListChecks,
+  MessagesSquare,
   Trophy,
-  ClipboardList,
-  Star,
+  Target,
   Settings,
   X,
-  Target,
-  Shield,
-  LineChart,
-  ChevronDown,
-  Swords,
+  ClipboardList,
+  User,
 } from 'lucide-react'
+import { SITE_NAME } from '@/config/site'
+import { SUPPORTED_COMPETITIONS } from '@/lib/footballData'
 
-// Mirrors lib/footballData.ts's SUPPORTED_COMPETITIONS list.
-const COMPETITIONS = [
-  { code: 'PL', name: 'Premier League' },
-  { code: 'PD', name: 'La Liga' },
-  { code: 'CL', name: 'Champions League' },
-]
-
-const NAV_ITEMS = [
-  { href: '/', label: 'Overview', icon: LayoutDashboard },
-  { href: '/matches', label: 'Matches', icon: ClipboardList },
-  { href: '/players', label: 'Players', icon: Users },
-  { href: '/teams', label: 'Teams', icon: Shield },
-  { href: '/leagues', label: 'Leagues', icon: Trophy },
-]
-
-const ANALYTICS_ITEMS = [
-  { href: '/matchup', label: 'Matchup Tool', icon: Swords },
-  { href: '/compare', label: 'Player Comparison', icon: GitCompare },
+const MAIN_ITEMS = [
+  { href: '/', label: 'Discover', icon: Compass },
+  { href: '/live', label: 'Live Matches', icon: Radio },
+  { href: '/upcoming', label: 'Upcoming Matches', icon: CalendarClock },
+  { href: '/results', label: 'Results', icon: ListChecks },
+  { href: '/community', label: 'Community', icon: MessagesSquare },
+  { href: '/leaderboard', label: 'Leaderboards', icon: Trophy },
 ]
 
 function NavLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
@@ -52,11 +40,8 @@ function NavLink({ href, active, children }: { href: string; active: boolean; ch
   )
 }
 
-function SidebarContent() {
+function SidebarContent({ username }: { username: string | null }) {
   const pathname = usePathname()
-  const [analyticsOpen, setAnalyticsOpen] = useState(
-    ANALYTICS_ITEMS.some((item) => pathname === item.href)
-  )
 
   return (
     <div className="flex h-full flex-col">
@@ -64,12 +49,12 @@ function SidebarContent() {
         <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-accent text-bg">
           <Target className="h-4 w-4" />
         </div>
-        <span className="font-grotesk text-lg font-semibold text-ink">SharpEdge</span>
+        <span className="font-grotesk text-lg font-semibold text-ink">{SITE_NAME}</span>
       </Link>
 
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-6">
         <div className="space-y-1">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
+          {MAIN_ITEMS.map(({ href, label, icon: Icon }) => (
             <NavLink key={href} href={href} active={pathname === href}>
               <span className="flex items-center gap-2">
                 <Icon className="h-4 w-4" />
@@ -77,44 +62,12 @@ function SidebarContent() {
               </span>
             </NavLink>
           ))}
-
-          <div>
-            <button
-              onClick={() => setAnalyticsOpen((v) => !v)}
-              className="flex w-full items-center justify-between rounded-sm px-3 py-2 text-sm font-medium text-muted transition hover:bg-raised hover:text-ink"
-            >
-              <span className="flex items-center gap-2">
-                <LineChart className="h-4 w-4" />
-                Analytics
-              </span>
-              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${analyticsOpen ? 'rotate-180' : ''}`} />
-            </button>
-            {analyticsOpen && (
-              <div className="ml-4 mt-1 space-y-1 border-l border-line pl-3">
-                {ANALYTICS_ITEMS.map(({ href, label, icon: Icon }) => (
-                  <NavLink key={href} href={href} active={pathname === href}>
-                    <span className="flex items-center gap-2">
-                      <Icon className="h-4 w-4" />
-                      {label}
-                    </span>
-                  </NavLink>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <NavLink href="/watchlist" active={pathname === '/watchlist'}>
-            <span className="flex items-center gap-2">
-              <Star className="h-4 w-4" />
-              Watchlist
-            </span>
-          </NavLink>
         </div>
 
         <div>
           <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-muted/70">Competitions</p>
           <div className="space-y-1">
-            {COMPETITIONS.map((c) => (
+            {SUPPORTED_COMPETITIONS.map((c) => (
               <NavLink key={c.code} href={`/leagues/${c.code}`} active={pathname === `/leagues/${c.code}`}>
                 <span className="flex items-center gap-2">
                   <Trophy className="h-4 w-4" />
@@ -124,6 +77,26 @@ function SidebarContent() {
             ))}
           </div>
         </div>
+
+        {username && (
+          <div>
+            <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-muted/70">You</p>
+            <div className="space-y-1">
+              <NavLink href="/me/predictions" active={pathname === '/me/predictions'}>
+                <span className="flex items-center gap-2">
+                  <ClipboardList className="h-4 w-4" />
+                  My Predictions
+                </span>
+              </NavLink>
+              <NavLink href={`/u/${username}`} active={pathname === `/u/${username}`}>
+                <span className="flex items-center gap-2">
+                  <User className="h-4 w-4" />
+                  My Profile
+                </span>
+              </NavLink>
+            </div>
+          </div>
+        )}
 
         <div>
           <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-muted/70">Account</p>
@@ -147,12 +120,20 @@ function SidebarContent() {
   )
 }
 
-export default function Sidebar({ mobileOpen, onClose }: { mobileOpen: boolean; onClose: () => void }) {
+export default function Sidebar({
+  mobileOpen,
+  onClose,
+  username,
+}: {
+  mobileOpen: boolean
+  onClose: () => void
+  username: string | null
+}) {
   return (
     <>
       {/* Desktop: persistent sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-line bg-panel sm:block">
-        <SidebarContent />
+      <aside className="hidden w-60 shrink-0 border-r border-line bg-panel sm:block">
+        <SidebarContent username={username} />
       </aside>
 
       {/* Mobile: slide-over drawer */}
@@ -167,7 +148,7 @@ export default function Sidebar({ mobileOpen, onClose }: { mobileOpen: boolean; 
             >
               <X className="h-5 w-5" />
             </button>
-            <SidebarContent />
+            <SidebarContent username={username} />
           </aside>
         </div>
       )}

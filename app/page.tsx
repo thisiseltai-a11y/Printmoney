@@ -1,28 +1,53 @@
 import Link from 'next/link'
-import { Suspense } from 'react'
+import { Radio, Trophy, MessagesSquare } from 'lucide-react'
 import {
   footballDataConfigured,
   getStandings,
   getUpcomingLeagueMatches,
-  getMatches,
+  getRecentFinishedMatches,
+  getLiveMatches,
+  getMatch,
   SUPPORTED_COMPETITIONS,
 } from '@/lib/footballData'
-import { currentSeason, isFeaturedMatch } from '@/lib/footballDataSync'
-import { computeMatchWinProbability } from '@/lib/matchPrediction'
-import { getPolymarketOdds } from '@/lib/polymarket'
+import { currentSeason } from '@/lib/footballDataSync'
 import { computeLeagueInsights } from '@/lib/insights'
-import { computeLeagueKeyTrends } from '@/lib/teamAnalytics'
 import { searchPlayers } from '@/lib/playerStats'
+import {
+  ensurePredictionsForMatch,
+  resolveRecentMatchPredictions,
+  getPredictionsForMatch,
+  getPredictionParticipation,
+  getUserVote,
+} from '@/lib/predictions'
+import { getCurrentUser } from '@/lib/supabase/server'
+import { getActiveRooms } from '@/lib/chat'
+import { getLeaderboard } from '@/lib/userProfiles'
 import ConnectDataNotice from '@/components/ConnectDataNotice'
 import FetchError from '@/components/football/FetchError'
 import StandingsTable from '@/components/football/StandingsTable'
 import LeagueSelect from '@/components/football/LeagueSelect'
 import FeaturedInsights from '@/components/football/FeaturedInsights'
 import TopScorers from '@/components/football/TopScorers'
-import KeyMatchTrends from '@/components/football/KeyMatchTrends'
-import UpcomingMatchesWidget, { type UpcomingMatch } from '@/components/football/UpcomingMatchesWidget'
+import MatchRow from '@/components/football/MatchRow'
+import PredictionCard from '@/components/predictions/PredictionCard'
+import { SITE_NAME, SITE_TAGLINE, SITE_TAGLINE_ACCENT, SITE_SUBTAGLINE } from '@/config/site'
 
-export default async function HomePage({ searchParams }: { searchParams: { league?: string } }) {
+const FILTERS = [
+  { href: '/', label: 'Trending', active: true },
+  { href: '/live', label: 'Live' },
+  { href: '/upcoming', label: 'Upcoming' },
+  { href: '/results', label: 'Recently Resolved' },
+  { href: '/community', label: 'Community' },
+]
+
+// One representative question per match on the Discover grid (the match
+// page's Predictions tab shows all of them) — varied so the feed doesn't
+// repeat the same template for every card.
+function pickFeaturedTemplate(index: number): string {
+  return index === 0 ? 'match_winner' : 'over_2_5'
+}
+
+export default async function DiscoverPage({ searchParams }: { searchParams: { league?: string } }) {
   const configured = footballDataConfigured()
   if (!configured) {
     return (
@@ -35,106 +60,225 @@ export default async function HomePage({ searchParams }: { searchParams: { leagu
   const competition =
     SUPPORTED_COMPETITIONS.find((c) => c.code === searchParams.league?.toUpperCase()) ?? SUPPORTED_COMPETITIONS[0]
   const season = currentSeason()
+  const user = await getCurrentUser()
 
-  const [standings, upcoming, finished, scorers] = await Promise.all([
+  const [standings, upcoming, recentFinished, live, scorers, activeRooms, leaderboard] = await Promise.all([
     getStandings(competition.code),
-    getUpcomingLeagueMatches(competition.code, 5),
-    getMatches(competition.code, 'FINISHED'),
+    getUpcomingLeagueMatches(competition.code, 10),
+    getRecentFinishedMatches(competition.code, 5),
+    getLiveMatches(),
     searchPlayers({ competitionCode: competition.code, season, sortBy: 'goals', limit: 5 }),
+    getActiveRooms(5),
+    getLeaderboard(5),
   ])
 
-  const recentFinished = finished.rows
-    .slice()
-    .sort((a, b) => new Date(b.utcDate).getTime() - new Date(a.utcDate).getTime())
-    .slice(0, 10)
-  const leagueTrends = computeLeagueKeyTrends(recentFinished)
   const insights = computeLeagueInsights(standings.rows, competition.name)
 
-  const upcomingWithProbability: UpcomingMatch[] = await Promise.all(
-    upcoming.rows.slice(0, 12).map(async (match) => {
-      const homeRow = standings.rows.find((r) => r.team.id === match.homeTeam.id)
-      const awayRow = standings.rows.find((r) => r.team.id === match.awayTeam.id)
-      const model = homeRow && awayRow ? computeMatchWinProbability(homeRow, awayRow, standings.rows) : null
-
-      if (isFeaturedMatch(match.homeTeam.name, match.awayTeam.name)) {
-        const market = await getPolymarketOdds(match.homeTeam.name, match.awayTeam.name, match.utcDate)
-        if (market) {
-          return {
-            match,
-            probability: { homePct: market.homePct, drawPct: market.drawPct, awayPct: market.awayPct },
-            source: 'polymarket' as const,
-            marketUrl: market.url,
-          }
-        }
+  // Upcoming predictions: generate (idempotent) + pick one featured
+  // question per match.
+  const upcomingMatches = upcoming.rows.slice(0, 6)
+  const upcomingCards = await Promise.all(
+    upcomingMatches.map(async (match, i) => {
+      try {
+        await ensurePredictionsForMatch(match, competition.code)
+      } catch {
+        return null
       }
-      return { match, probability: model, source: 'model' as const }
+      const predictions = await getPredictionsForMatch(match.id)
+      const featured =
+        predictions.find((p) => p.templateKey === pickFeaturedTemplate(i)) ?? predictions[0]
+      if (!featured) return null
+      const [participation, userVoteOptionId] = await Promise.all([
+        getPredictionParticipation(featured.id),
+        user ? getUserVote(featured.id, user.id) : Promise.resolve(null),
+      ])
+      return { match, prediction: featured, participation, userVoteOptionId }
+    })
+  )
+  const upcomingCardsFiltered = upcomingCards.filter((c): c is NonNullable<typeof c> => !!c)
+
+  // Trending = highest genuine participation among what's open right now —
+  // never a fabricated ranking.
+  const trending = upcomingCardsFiltered.slice().sort((a, b) => b.participation.totalVotes - a.participation.totalVotes)
+
+  // Recently resolved predictions, for the "Recently Resolved" preview.
+  try {
+    await resolveRecentMatchPredictions(competition.code, 5)
+  } catch {
+    // best-effort
+  }
+  const resolvedCards = (
+    await Promise.all(
+      recentFinished.rows.slice(0, 4).map(async (match) => {
+        const predictions = await getPredictionsForMatch(match.id)
+        const resolved = predictions.find((p) => p.status === 'resolved' && p.templateKey === 'match_winner')
+        if (!resolved) return null
+        const participation = await getPredictionParticipation(resolved.id)
+        return { match, prediction: resolved, participation }
+      })
+    )
+  ).filter((c): c is NonNullable<typeof c> => !!c)
+
+  const roomsWithTitles = await Promise.all(
+    activeRooms.map(async (r) => {
+      if (r.subjectType === 'match') {
+        const { match } = await getMatch(r.subjectId)
+        return match ? { ...r, title: `${match.homeTeam.name} vs ${match.awayTeam.name}`, href: `/matches/${r.subjectId}?tab=chat` } : null
+      }
+      return { ...r, title: null, href: `/predictions/${r.subjectId}` }
     })
   )
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <section className="overflow-hidden rounded-card border border-line bg-gradient-to-br from-panel via-panel to-accent/10 p-8 sm:p-10">
-        <h1 className="font-grotesk text-3xl font-bold leading-tight text-ink sm:text-4xl">
-          Data-Driven Insights for
-          <br />
-          <span className="bg-gradient-to-r from-accent to-sky-300 bg-clip-text text-transparent">Smarter Match Analysis</span>
+      <section className="rounded-card border border-line bg-panel px-6 py-5">
+        <h1 className="font-grotesk text-xl font-bold text-ink sm:text-2xl">
+          {SITE_TAGLINE} <span className="text-accent">{SITE_TAGLINE_ACCENT}</span>
         </h1>
-        <p className="mt-3 max-w-xl text-sm text-muted sm:text-base">
-          Team form, player stats, match analytics and trends — all in one place.
-        </p>
-
-        <form action="/players" method="get" className="mt-6 flex max-w-xl items-center gap-2">
-          <input
-            type="text"
-            name="q"
-            placeholder="Search players, teams, leagues or matches…"
-            className="field-input w-full"
-          />
-          <button type="submit" className="shrink-0 rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
-            Search
-          </button>
-        </form>
-
-        <div className="mt-6 flex flex-wrap gap-2">
-          {[
-            { href: '/matches', label: "Today's Matches" },
-            { href: '/players', label: 'Top Scorers' },
-            { href: '/matchup', label: 'Matchup Tool' },
-            { href: '/leagues', label: 'League Table' },
-            { href: '/watchlist', label: 'My Watchlist' },
-          ].map((pill) => (
-            <Link
-              key={pill.href}
-              href={pill.href}
-              className="rounded-full border border-line bg-raised/80 px-4 py-2 text-xs font-medium text-ink transition hover:border-accent/50 hover:text-accent"
-            >
-              {pill.label}
-            </Link>
-          ))}
-        </div>
+        <p className="mt-1 text-sm text-muted">{SITE_SUBTAGLINE}</p>
       </section>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1.3fr_1fr]">
-        <Suspense fallback={null}>
-          <UpcomingMatchesWidget matches={upcomingWithProbability} />
-        </Suspense>
+      <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+        {FILTERS.map((f) => (
+          <Link
+            key={f.label}
+            href={f.href}
+            className={`shrink-0 rounded-full border px-4 py-1.5 text-xs font-medium transition ${
+              f.active ? 'border-accent bg-accent/15 text-accent' : 'border-line bg-raised/60 text-muted hover:text-ink'
+            }`}
+          >
+            {f.label}
+          </Link>
+        ))}
+      </div>
+
+      {live.rows.length > 0 && (
+        <section className="mt-6 rounded-card border border-line bg-panel p-5">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="flex items-center gap-2 font-grotesk text-lg font-semibold text-ink">
+              <Radio className="h-4 w-4 text-live" /> Live Now
+            </h2>
+            <Link href="/live" className="text-xs font-medium text-accent hover:underline">
+              View all →
+            </Link>
+          </div>
+          <div className="divide-y divide-line">
+            {live.rows.slice(0, 4).map((m) => (
+              <MatchRow key={m.id} match={m} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div className="mt-6 flex items-center justify-between">
+        <h2 className="font-grotesk text-lg font-semibold text-ink">Predictions — {competition.name}</h2>
+        <LeagueSelect competitions={SUPPORTED_COMPETITIONS.map((c) => ({ code: c.code, name: c.name }))} paramName="league" />
+      </div>
+
+      {standings.error && <div className="mt-3"><FetchError message={standings.error} /></div>}
+      {upcoming.error && <div className="mt-3"><FetchError message={upcoming.error} /></div>}
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {trending.length === 0 ? (
+          <p className="col-span-full rounded-card border border-line bg-panel px-4 py-10 text-center text-sm text-muted">
+            No upcoming fixtures in the next 10 days for {competition.name}.
+          </p>
+        ) : (
+          trending.map(({ match, prediction, participation, userVoteOptionId }) => (
+            <PredictionCard
+              key={prediction.id}
+              prediction={prediction}
+              participation={participation}
+              userVoteOptionId={userVoteOptionId}
+              isAuthenticated={!!user}
+              path="/"
+              href={`/matches/${match.id}`}
+              compact
+            />
+          ))
+        )}
+      </div>
+
+      {resolvedCards.length > 0 && (
+        <section className="mt-6">
+          <h2 className="mb-3 font-grotesk text-lg font-semibold text-ink">Recently Resolved</h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {resolvedCards.map(({ match, prediction, participation }) => (
+              <PredictionCard
+                key={prediction.id}
+                prediction={prediction}
+                participation={participation}
+                userVoteOptionId={null}
+                isAuthenticated={false}
+                path="/"
+                href={`/matches/${match.id}`}
+                compact
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <section className="rounded-card border border-line bg-panel p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="flex items-center gap-2 font-grotesk text-lg font-semibold text-ink">
+              <MessagesSquare className="h-4 w-4 text-accent" /> Active Discussions
+            </h2>
+            <Link href="/community" className="text-xs font-medium text-accent hover:underline">
+              View all →
+            </Link>
+          </div>
+          {roomsWithTitles.filter((r): r is NonNullable<typeof r> => !!r).length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted">No active discussions yet — be the first to start one.</p>
+          ) : (
+            <div className="divide-y divide-line">
+              {roomsWithTitles
+                .filter((r): r is NonNullable<typeof r> => !!r)
+                .map((r) => (
+                  <Link
+                    key={`${r.subjectType}-${r.subjectId}`}
+                    href={r.href}
+                    className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-accent"
+                  >
+                    <span className="truncate text-ink">{r.title ?? 'Prediction discussion'}</span>
+                    <span className="shrink-0 text-xs text-muted">{r.messageCount} comments</span>
+                  </Link>
+                ))}
+            </div>
+          )}
+        </section>
 
         <section className="rounded-card border border-line bg-panel p-5">
-          <h2 className="mb-4 font-grotesk text-lg font-semibold text-ink">Featured insights</h2>
-          <FeaturedInsights insights={insights} />
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="flex items-center gap-2 font-grotesk text-lg font-semibold text-ink">
+              <Trophy className="h-4 w-4 text-achievement" /> Leaderboard
+            </h2>
+            <Link href="/leaderboard" className="text-xs font-medium text-accent hover:underline">
+              View all →
+            </Link>
+          </div>
+          {leaderboard.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted">No one qualifies yet — resolve a few predictions to get on the board.</p>
+          ) : (
+            <div className="divide-y divide-line">
+              {leaderboard.map((row, i) => (
+                <Link key={row.userId} href={`/u/${row.username}`} className="flex items-center gap-3 py-2.5 text-sm hover:text-accent">
+                  <span className="w-5 shrink-0 font-semibold text-muted">{i + 1}</span>
+                  <span className="flex-1 truncate text-ink">{row.username}</span>
+                  <span className="shrink-0 text-xs text-muted">{row.correct}/{row.resolved}</span>
+                  <span className="w-10 shrink-0 text-right font-semibold text-good">{row.accuracyPct}%</span>
+                </Link>
+              ))}
+            </div>
+          )}
         </section>
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <section className="rounded-card border border-line bg-panel p-5 lg:col-span-1">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-grotesk text-lg font-semibold text-ink">League overview</h2>
-            <Suspense fallback={null}>
-              <LeagueSelect
-                competitions={SUPPORTED_COMPETITIONS.map((c) => ({ code: c.code, name: c.name }))}
-                paramName="league"
-              />
-            </Suspense>
+            <h2 className="font-grotesk text-base font-semibold text-ink">League standings</h2>
           </div>
           {standings.error ? <FetchError message={standings.error} /> : <StandingsTable rows={standings.rows.slice(0, 8)} />}
           <Link href={`/leagues/${competition.code}`} className="mt-3 block text-right text-sm font-medium text-accent hover:underline">
@@ -143,14 +287,15 @@ export default async function HomePage({ searchParams }: { searchParams: { leagu
         </section>
 
         <section className="rounded-card border border-line bg-panel p-5">
-          <h2 className="mb-2 font-grotesk text-lg font-semibold text-ink">Top scorers</h2>
+          <h2 className="mb-2 font-grotesk text-base font-semibold text-ink">Top scorers</h2>
           <p className="mb-2 text-xs text-muted/70">{competition.name}, this season</p>
           {scorers.error ? <FetchError message={scorers.error} /> : <TopScorers rows={scorers.rows} />}
         </section>
 
         <section className="rounded-card border border-line bg-panel p-5">
-          <h2 className="mb-4 font-grotesk text-lg font-semibold text-ink">Key match trends</h2>
-          <KeyMatchTrends data={leagueTrends} />
+          <h2 className="mb-4 font-grotesk text-base font-semibold text-ink">Historical insights</h2>
+          <p className="mb-2 text-xs text-muted/70">From this season&apos;s real stats — not a prediction.</p>
+          <FeaturedInsights insights={insights} />
         </section>
       </div>
     </div>

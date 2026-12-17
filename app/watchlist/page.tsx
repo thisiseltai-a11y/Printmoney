@@ -22,8 +22,8 @@ export default async function WatchlistPage() {
       {teams.length === 0 ? (
         <p className="mt-8 text-center text-sm text-muted">
           Nothing here yet. Open a team from{' '}
-          <Link href="/matches" className="text-accent hover:underline">
-            Match Analysis
+          <Link href="/upcoming" className="text-accent hover:underline">
+            Upcoming Matches
           </Link>{' '}
           and add it.
         </p>

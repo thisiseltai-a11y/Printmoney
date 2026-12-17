@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { Bell, Menu, Search, User } from 'lucide-react'
+import { SITE_NAME } from '@/config/site'
 
 interface SearchResults {
   players: { id: number; name: string; teamName: string | null; teamCrest: string | null }[]
@@ -155,10 +156,12 @@ function NotificationsBell() {
 
 export default function Topbar({
   userEmail,
+  username,
   season,
   onMenuClick,
 }: {
   userEmail: string | null
+  username: string | null
   season: number
   onMenuClick: () => void
 }) {
@@ -172,7 +175,7 @@ export default function Topbar({
         <Menu className="h-5 w-5" />
       </button>
 
-      <span className="font-grotesk text-sm font-semibold text-ink sm:hidden">SharpEdge</span>
+      <span className="font-grotesk text-sm font-semibold text-ink sm:hidden">{SITE_NAME}</span>
 
       <span className="hidden shrink-0 rounded-sm border border-line bg-raised px-3 py-1.5 text-xs font-medium text-muted lg:inline-block">
         Season {season}/{season + 1}
@@ -181,22 +184,30 @@ export default function Topbar({
       <SearchBox />
 
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        <NotificationsBell />
+        {userEmail && <NotificationsBell />}
         {userEmail ? (
           <Link
-            href="/account"
+            href={username ? `/u/${username}` : '/account'}
             className="flex items-center gap-2 rounded-sm border border-line bg-raised px-3 py-2 text-sm text-ink transition hover:border-accent/50"
           >
             <User className="h-4 w-4 text-muted" />
-            <span className="max-w-[10rem] truncate">{userEmail}</span>
+            <span className="max-w-[10rem] truncate">{username ?? userEmail}</span>
           </Link>
         ) : (
-          <Link
-            href="/login"
-            className="rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-bg transition hover:opacity-90"
-          >
-            Sign in
-          </Link>
+          <>
+            <Link
+              href="/login"
+              className="hidden rounded-sm border border-line px-4 py-2 text-sm font-semibold text-ink transition hover:border-accent/50 sm:inline-block"
+            >
+              Sign in
+            </Link>
+            <Link
+              href="/signup"
+              className="rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-bg transition hover:opacity-90"
+            >
+              Sign up
+            </Link>
+          </>
         )}
       </div>
     </header>

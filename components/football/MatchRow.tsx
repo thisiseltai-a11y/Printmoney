@@ -31,7 +31,7 @@ export default function MatchRow({ match }: { match: Match }) {
 
       <div className="flex w-16 shrink-0 flex-col items-center">
         {hasScore ? (
-          <span className={`text-sm font-semibold ${isLive ? 'text-accent' : 'text-ink'}`}>
+          <span className={`text-sm font-semibold ${isLive ? 'text-live' : 'text-ink'}`}>
             {match.score.fullTime.home} – {match.score.fullTime.away}
           </span>
         ) : (
@@ -39,7 +39,7 @@ export default function MatchRow({ match }: { match: Match }) {
             {new Date(match.utcDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </span>
         )}
-        {isLive && <span className="text-[10px] font-semibold uppercase tracking-wide text-accent">Live</span>}
+        {isLive && <span className="text-[10px] font-semibold uppercase tracking-wide text-live">Live</span>}
         {!isLive && !isFinished && !hasScore && (
           <span className="text-[10px] text-muted/70">{new Date(match.utcDate).toLocaleDateString()}</span>
         )}
