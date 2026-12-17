@@ -43,7 +43,7 @@ export default function ChatRoom({
       .channel(`room-${roomId}`)
       .on(
         'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'messages', filter: `room_id=eq.${roomId}` },
+        { event: 'INSERT', schema: 'public', table: 'chat_messages', filter: `room_id=eq.${roomId}` },
         (payload) => {
           const row = payload.new as { id: number; user_id: string; body: string; created_at: string }
           if (seenIds.current.has(row.id)) return

@@ -2,7 +2,7 @@
 // client (like every other table in this app) so write-path validation
 // (rate limiting, blocks/mutes) can't be bypassed; the realtime *read*
 // subscription in components/chat/ChatRoom.tsx uses the anon-key browser
-// client directly against `messages`, which is why that table (and only
+// client directly against `chat_messages`, which is why that table (and only
 // that table) has a public SELECT policy in supabase/schema.sql.
 import { getSupabase, dbConfigured } from './supabase'
 import { getUsernamesByIds } from './userProfiles'
@@ -45,7 +45,7 @@ export async function getRoomMessages(roomId: number, limit = 50): Promise<ChatM
   if (!dbConfigured()) return []
   const supabase = getSupabase()
   const { data } = await supabase
-    .from('messages')
+    .from('chat_messages')
     .select('id, user_id, body, created_at')
     .eq('room_id', roomId)
     .is('deleted_at', null)
@@ -83,7 +83,7 @@ export async function postMessage(roomId: number, userId: string, body: string):
   // mutes/blocks enforcement) is schema-ready but not wired into this path
   // yet — see supabase/schema.sql's reports/user_blocks/user_mutes tables.
   const { data: last } = await supabase
-    .from('messages')
+    .from('chat_messages')
     .select('created_at')
     .eq('room_id', roomId)
     .eq('user_id', userId)
@@ -94,7 +94,7 @@ export async function postMessage(roomId: number, userId: string, body: string):
     return { ok: false, reason: 'rate_limited' }
   }
 
-  await supabase.from('messages').insert({ room_id: roomId, user_id: userId, body: trimmed })
+  await supabase.from('chat_messages').insert({ room_id: roomId, user_id: userId, body: trimmed })
   return { ok: true }
 }
 
@@ -115,7 +115,7 @@ export async function getActiveRooms(limit = 10): Promise<ActiveRoom[]> {
 
   const twoWeeksAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString()
   const { data: messages } = await supabase
-    .from('messages')
+    .from('chat_messages')
     .select('room_id, created_at')
     .is('deleted_at', null)
     .gte('created_at', twoWeeksAgo)

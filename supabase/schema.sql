@@ -252,7 +252,7 @@ alter table fd_sync_queue enable row level security;
 -- this line is touched. All reads/writes from server code go through the
 -- service-role client (lib/supabase.ts's getSupabase()), same as every
 -- table above, so RLS stays enabled-with-no-policy ("default deny") except
--- on `messages`, which also needs to be readable directly by the browser's
+-- on `chat_messages`, which also needs to be readable directly by the browser's
 -- anon-key client for Supabase Realtime (lib/supabase/client.ts) — guests
 -- can read live match chat without a server round-trip per message.
 
@@ -356,13 +356,18 @@ create table if not exists discussion_rooms (
 );
 alter table discussion_rooms enable row level security;
 
--- Chat messages. `deleted_at` is a soft delete (moderation hides content
--- without destroying the audit trail). Readable by anyone, including via
--- the browser's anon-key Realtime subscription — guests can read live
--- match chat without an account. Inserts always go through a server action
+-- Chat messages. Named `chat_messages`, not `messages` — this Supabase
+-- project already has an old `messages` table from the car-marketplace
+-- product that used to run here (see the note at the top of this file);
+-- reusing that name would silently no-op the create-table and then fail
+-- on the next statement, since the old table has a different shape.
+-- `deleted_at` is a soft delete (moderation hides content without
+-- destroying the audit trail). Readable by anyone, including via the
+-- browser's anon-key Realtime subscription — guests can read live match
+-- chat without an account. Inserts always go through a server action
 -- (service role), never a direct client insert, so rate-limiting/mute/
 -- block checks can't be bypassed — no public insert policy below.
-create table if not exists messages (
+create table if not exists chat_messages (
   id bigint generated always as identity primary key,
   room_id bigint not null references discussion_rooms (id) on delete cascade,
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -370,14 +375,14 @@ create table if not exists messages (
   created_at timestamptz not null default now(),
   deleted_at timestamptz
 );
-create index if not exists messages_room_idx on messages (room_id, created_at);
-alter table messages enable row level security;
-drop policy if exists "Anyone can read messages" on messages;
-create policy "Anyone can read messages" on messages for select using (true);
+create index if not exists chat_messages_room_idx on chat_messages (room_id, created_at);
+alter table chat_messages enable row level security;
+drop policy if exists "Anyone can read chat messages" on chat_messages;
+create policy "Anyone can read chat messages" on chat_messages for select using (true);
 
 create table if not exists message_reactions (
   id bigint generated always as identity primary key,
-  message_id bigint not null references messages (id) on delete cascade,
+  message_id bigint not null references chat_messages (id) on delete cascade,
   user_id uuid not null references auth.users (id) on delete cascade,
   emoji text not null,
   created_at timestamptz not null default now(),
