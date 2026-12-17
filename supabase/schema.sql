@@ -161,7 +161,8 @@ create table if not exists profiles (
   created_at timestamptz not null default now()
 );
 alter table profiles enable row level security;
-create policy if not exists "Users can read their own profile" on profiles
+drop policy if exists "Users can read their own profile" on profiles;
+create policy "Users can read their own profile" on profiles
   for select using (auth.uid() = id);
 
 -- Watchlist (teams only, not players, for now — football-data.org's free
@@ -181,7 +182,8 @@ create table if not exists watchlist_teams (
 );
 create index if not exists watchlist_teams_user_idx on watchlist_teams (user_id);
 alter table watchlist_teams enable row level security;
-create policy if not exists "Users can read their own watchlist" on watchlist_teams
+drop policy if exists "Users can read their own watchlist" on watchlist_teams;
+create policy "Users can read their own watchlist" on watchlist_teams
   for select using (auth.uid() = user_id);
 
 -- Player stats cache, backing the real Players directory + Player
