@@ -27,10 +27,21 @@ const MAIN_ITEMS = [
   { href: '/leaderboard', label: 'Leaderboards', icon: Trophy },
 ]
 
-function NavLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
+function NavLink({
+  href,
+  active,
+  onNavigate,
+  children,
+}: {
+  href: string
+  active: boolean
+  onNavigate?: () => void
+  children: React.ReactNode
+}) {
   return (
     <Link
       href={href}
+      onClick={onNavigate}
       className={`block rounded-sm px-3 py-2 text-sm font-medium transition ${
         active ? 'bg-accent/15 text-accent' : 'text-muted hover:bg-raised hover:text-ink'
       }`}
@@ -40,12 +51,16 @@ function NavLink({ href, active, children }: { href: string; active: boolean; ch
   )
 }
 
-function SidebarContent({ username }: { username: string | null }) {
+// `onNavigate` closes the mobile slide-over drawer the instant a link is
+// clicked, so navigating doesn't leave the drawer hanging open over the new
+// page until the user separately taps the backdrop or the X. The desktop
+// sidebar passes nothing — it's always open, there's nothing to close.
+function SidebarContent({ username, onNavigate }: { username: string | null; onNavigate?: () => void }) {
   const pathname = usePathname()
 
   return (
     <div className="flex h-full flex-col">
-      <Link href="/" className="flex items-center gap-2 px-3 py-5">
+      <Link href="/" onClick={onNavigate} className="flex items-center gap-2 px-3 py-5">
         <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-accent text-bg">
           <Target className="h-4 w-4" />
         </div>
@@ -55,7 +70,7 @@ function SidebarContent({ username }: { username: string | null }) {
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-6">
         <div className="space-y-1">
           {MAIN_ITEMS.map(({ href, label, icon: Icon }) => (
-            <NavLink key={href} href={href} active={pathname === href}>
+            <NavLink key={href} href={href} active={pathname === href} onNavigate={onNavigate}>
               <span className="flex items-center gap-2">
                 <Icon className="h-4 w-4" />
                 {label}
@@ -68,7 +83,7 @@ function SidebarContent({ username }: { username: string | null }) {
           <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-muted/70">Competitions</p>
           <div className="space-y-1">
             {SUPPORTED_COMPETITIONS.map((c) => (
-              <NavLink key={c.code} href={`/leagues/${c.code}`} active={pathname === `/leagues/${c.code}`}>
+              <NavLink key={c.code} href={`/leagues/${c.code}`} active={pathname === `/leagues/${c.code}`} onNavigate={onNavigate}>
                 <span className="flex items-center gap-2">
                   <Trophy className="h-4 w-4" />
                   {c.name}
@@ -82,13 +97,13 @@ function SidebarContent({ username }: { username: string | null }) {
           <div>
             <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-muted/70">You</p>
             <div className="space-y-1">
-              <NavLink href="/me/predictions" active={pathname === '/me/predictions'}>
+              <NavLink href="/me/predictions" active={pathname === '/me/predictions'} onNavigate={onNavigate}>
                 <span className="flex items-center gap-2">
                   <ClipboardList className="h-4 w-4" />
                   My Predictions
                 </span>
               </NavLink>
-              <NavLink href={`/u/${username}`} active={pathname === `/u/${username}`}>
+              <NavLink href={`/u/${username}`} active={pathname === `/u/${username}`} onNavigate={onNavigate}>
                 <span className="flex items-center gap-2">
                   <User className="h-4 w-4" />
                   My Profile
@@ -101,13 +116,13 @@ function SidebarContent({ username }: { username: string | null }) {
         <div>
           <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-muted/70">Account</p>
           <div className="space-y-1">
-            <NavLink href="/account" active={pathname === '/account'}>
+            <NavLink href="/account" active={pathname === '/account'} onNavigate={onNavigate}>
               <span className="flex items-center gap-2">
                 <Settings className="h-4 w-4" />
                 Settings
               </span>
             </NavLink>
-            <NavLink href="/contact" active={pathname === '/contact'}>
+            <NavLink href="/contact" active={pathname === '/contact'} onNavigate={onNavigate}>
               <span className="flex items-center gap-2">
                 <ClipboardList className="h-4 w-4" />
                 Help &amp; Support
@@ -148,7 +163,7 @@ export default function Sidebar({
             >
               <X className="h-5 w-5" />
             </button>
-            <SidebarContent username={username} />
+            <SidebarContent username={username} onNavigate={onClose} />
           </aside>
         </div>
       )}
