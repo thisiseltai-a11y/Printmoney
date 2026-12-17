@@ -18,6 +18,37 @@ const BASE_URL = 'https://api.football-data.org/v4'
 export const SYNC_COMPETITIONS = ['PL', 'PD', 'CL'] as const
 export type SyncCompetition = (typeof SYNC_COMPETITIONS)[number]
 
+// Matches involving any of these clubs get synced before anything else, so
+// the stats people actually look for show up well before a full season
+// backfill finishes (see runSyncTick's comment on the daily batch limit).
+// Matched as a case-insensitive substring of football-data.org's team name,
+// so "Manchester United FC" still matches "Manchester United".
+const FEATURED_TEAM_NAME_FRAGMENTS = [
+  'Manchester United',
+  'Manchester City',
+  'Liverpool',
+  'Arsenal',
+  'Chelsea',
+  'Tottenham',
+  'Real Madrid',
+  'Barcelona',
+  'Atlético Madrid',
+  'Atletico Madrid',
+  'Bayern München',
+  'Bayern Munich',
+  'Paris Saint-Germain',
+  'Juventus',
+  'Inter',
+  'AC Milan',
+  'Borussia Dortmund',
+]
+
+function isFeaturedMatch(homeTeamName?: string, awayTeamName?: string): boolean {
+  return FEATURED_TEAM_NAME_FRAGMENTS.some(
+    (fragment) => homeTeamName?.includes(fragment) || awayTeamName?.includes(fragment)
+  )
+}
+
 // European season convention: the 2026/27 season is "season 2026" and runs
 // July 2026 through ~May 2027.
 export function currentSeason(): number {
@@ -89,19 +120,24 @@ export async function syncSquad(competitionCode: string, season: number): Promis
 }
 
 interface MatchListResponse {
-  matches: { id: number }[]
+  matches: { id: number; homeTeam?: { name?: string }; awayTeam?: { name?: string } }[]
 }
 
 export async function enqueueFinishedMatches(competitionCode: string, season: number): Promise<{ enqueued: number }> {
   const supabase = getSupabase()
   const data = await fdFetch<MatchListResponse>(`/competitions/${competitionCode}/matches?season=${season}&status=FINISHED`)
-  const rows = (data.matches ?? []).map((m) => ({ competition_code: competitionCode, season, match_id: m.id }))
+  const rows = (data.matches ?? []).map((m) => ({
+    competition_code: competitionCode,
+    season,
+    match_id: m.id,
+    featured: isFeaturedMatch(m.homeTeam?.name, m.awayTeam?.name),
+  }))
   if (rows.length === 0) return { enqueued: 0 }
 
-  // ignoreDuplicates: a match already queued (processed or not) keeps its
-  // existing row untouched — this must never reset a processed match back
-  // to pending.
-  const { error } = await supabase.from('fd_sync_queue').upsert(rows, { onConflict: 'match_id', ignoreDuplicates: true })
+  // This payload never includes `processed`/`processed_at`, so re-running
+  // this on an already-queued match only refreshes `featured` — it can
+  // never reset a processed match back to pending.
+  const { error } = await supabase.from('fd_sync_queue').upsert(rows, { onConflict: 'match_id' })
   if (error) throw error
   return { enqueued: rows.length }
 }
@@ -192,6 +228,7 @@ export async function processQueueBatch(competitionCode: string, season: number,
     .select('id, match_id')
     .eq('competition_code', competitionCode)
     .eq('processed', false)
+    .order('featured', { ascending: false })
     .order('id', { ascending: true })
     .limit(limit)
 

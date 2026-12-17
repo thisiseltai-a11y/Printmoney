@@ -235,5 +235,13 @@ create table if not exists fd_sync_queue (
   created_at timestamptz not null default now(),
   processed_at timestamptz
 );
-create index if not exists fd_sync_queue_pending_idx on fd_sync_queue (competition_code, processed) where not processed;
+-- Added after the table's first version — if your project already has this
+-- table, this backfills the new column (defaulting existing rows to false)
+-- without touching processed/processed_at.
+-- true if either side is one of the hardcoded "featured" clubs in
+-- lib/footballDataSync.ts — processed before any other queued match, so
+-- popular teams' stats show up long before a full backfill finishes.
+alter table fd_sync_queue add column if not exists featured boolean not null default false;
+drop index if exists fd_sync_queue_pending_idx;
+create index if not exists fd_sync_queue_pending_idx on fd_sync_queue (competition_code, processed, featured) where not processed;
 alter table fd_sync_queue enable row level security;
