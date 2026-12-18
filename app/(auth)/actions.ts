@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { authConfigured, createSupabaseServerClient } from '@/lib/supabase/server'
 import { getSupabase, dbConfigured } from '@/lib/supabase'
 import { castVote } from '@/lib/predictions'
+import { isValidUsername } from '@/lib/username'
 
 const NOT_CONFIGURED_MESSAGE = "Accounts aren't set up on this deployment yet."
 
@@ -46,10 +47,6 @@ export async function login(formData: FormData) {
   if (data.user) await applyPendingVote(formData, data.user.id)
   revalidatePath('/', 'layout')
   redirect(returnTo)
-}
-
-function isValidUsername(username: string): boolean {
-  return /^[a-z0-9_]{3,20}$/.test(username)
 }
 
 export async function signup(formData: FormData) {
