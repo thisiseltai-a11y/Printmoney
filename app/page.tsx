@@ -18,7 +18,9 @@ import {
   getPredictionsForMatches,
   getPredictionParticipationBatch,
   getUserVotesBatch,
+  getOpenStandalonePredictions,
 } from '@/lib/predictions'
+import { ensureSeasonPredictionsFresh } from '@/lib/predictionGeneration'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { getActiveRooms } from '@/lib/chat'
 import { getLeaderboard } from '@/lib/userProfiles'
@@ -132,6 +134,29 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
     participation: resolvedParticipation.get(prediction.id) ?? { tallies: [], totalVotes: 0 },
   }))
 
+  // Standalone (non-match) debates — league winner/top-four/relegation/
+  // rivalry/milestone predictions from the generation engine. The
+  // freshness check is a cheap backstop between daily cron runs, not a
+  // per-request regeneration.
+  await ensureSeasonPredictionsFresh().catch(() => {})
+  const standalonePredictions = await getOpenStandalonePredictions(40).catch(() => [])
+  const standaloneIds = standalonePredictions.map((p) => p.id)
+  const [standaloneParticipation, standaloneUserVotes] = await Promise.all([
+    getPredictionParticipationBatch(standaloneIds),
+    user ? getUserVotesBatch(standaloneIds, user.id) : Promise.resolve(new Map<number, number>()),
+  ])
+  // Featured (editorial) picks always lead; the rest are ranked by real
+  // participation, never a fabricated popularity order — a brand-new
+  // question with zero votes just sorts to the bottom and shows "0 votes"
+  // via PredictionCard's own honest empty state.
+  const featuredDebates = standalonePredictions.filter((p) => p.featured)
+  const popularDebates = standalonePredictions
+    .filter((p) => !p.featured)
+    .slice()
+    .sort((a, b) => (standaloneParticipation.get(b.id)?.totalVotes ?? 0) - (standaloneParticipation.get(a.id)?.totalVotes ?? 0))
+    .slice(0, 6)
+  const debatesToShow = [...featuredDebates, ...popularDebates]
+
   const roomsWithTitles = await Promise.all(
     activeRooms.map(async (r) => {
       if (r.subjectType === 'match') {
@@ -244,6 +269,33 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
           </div>
         </section>
       )}
+
+      <section className="mt-6">
+        <div className="mb-3">
+          <h2 className="font-grotesk text-lg font-semibold text-ink">Popular Football Debates</h2>
+          <p className="mt-0.5 text-xs text-muted/70">Season-long questions, generated automatically from real standings and stats.</p>
+        </div>
+        {debatesToShow.length === 0 ? (
+          <p className="rounded-card border border-line bg-panel px-4 py-10 text-center text-sm text-muted">
+            No standalone debates yet — check back soon, or vote on a match prediction above to start one trending.
+          </p>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {debatesToShow.map((prediction) => (
+              <PredictionCard
+                key={prediction.id}
+                prediction={prediction}
+                participation={standaloneParticipation.get(prediction.id) ?? { tallies: [], totalVotes: 0 }}
+                userVoteOptionId={standaloneUserVotes.get(prediction.id) ?? null}
+                isAuthenticated={!!user}
+                path="/"
+                href={`/predictions/${prediction.id}`}
+                compact
+              />
+            ))}
+          </div>
+        )}
+      </section>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section className="rounded-card border border-line bg-panel p-5">

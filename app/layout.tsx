@@ -8,6 +8,7 @@ import ConversionTracker from '@/components/ConversionTracker'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { getUsername } from '@/lib/userProfiles'
 import { currentSeason } from '@/lib/footballDataSync'
+import { isAdminEmail } from '@/lib/admin'
 import { SITE_NAME } from '@/config/site'
 import './globals.css'
 
@@ -48,7 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${grotesk.variable} ${inter.variable}`}>
       <body className="bg-bg font-sans text-ink antialiased">
-        <AppShell userEmail={user?.email ?? null} username={username} season={currentSeason()}>
+        <AppShell userEmail={user?.email ?? null} username={username} season={currentSeason()} isAdmin={isAdminEmail(user?.email)}>
           {children}
         </AppShell>
         <Analytics />

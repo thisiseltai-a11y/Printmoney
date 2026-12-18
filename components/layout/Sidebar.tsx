@@ -16,6 +16,7 @@ import {
   User,
   Users,
   Heart,
+  ShieldCheck,
 } from 'lucide-react'
 import { SITE_NAME } from '@/config/site'
 import { SUPPORTED_COMPETITIONS } from '@/lib/footballData'
@@ -57,7 +58,15 @@ function NavLink({
 // clicked, so navigating doesn't leave the drawer hanging open over the new
 // page until the user separately taps the backdrop or the X. The desktop
 // sidebar passes nothing — it's always open, there's nothing to close.
-function SidebarContent({ username, onNavigate }: { username: string | null; onNavigate?: () => void }) {
+function SidebarContent({
+  username,
+  isAdmin,
+  onNavigate,
+}: {
+  username: string | null
+  isAdmin: boolean
+  onNavigate?: () => void
+}) {
   const pathname = usePathname()
 
   return (
@@ -144,6 +153,20 @@ function SidebarContent({ username, onNavigate }: { username: string | null; onN
             </NavLink>
           </div>
         </div>
+
+        {isAdmin && (
+          <div>
+            <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-muted/70">Admin</p>
+            <div className="space-y-1">
+              <NavLink href="/admin" active={pathname === '/admin' || pathname.startsWith('/admin/')} onNavigate={onNavigate}>
+                <span className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4" />
+                  Dashboard
+                </span>
+              </NavLink>
+            </div>
+          </div>
+        )}
       </nav>
 
       <div className="border-t border-line p-3">
@@ -169,16 +192,18 @@ export default function Sidebar({
   mobileOpen,
   onClose,
   username,
+  isAdmin = false,
 }: {
   mobileOpen: boolean
   onClose: () => void
   username: string | null
+  isAdmin?: boolean
 }) {
   return (
     <>
       {/* Desktop: persistent sidebar */}
       <aside className="hidden w-60 shrink-0 border-r border-line bg-panel sm:block">
-        <SidebarContent username={username} />
+        <SidebarContent username={username} isAdmin={isAdmin} />
       </aside>
 
       {/* Mobile: slide-over drawer */}
@@ -193,7 +218,7 @@ export default function Sidebar({
             >
               <X className="h-5 w-5" />
             </button>
-            <SidebarContent username={username} onNavigate={onClose} />
+            <SidebarContent username={username} isAdmin={isAdmin} onNavigate={onClose} />
           </aside>
         </div>
       )}

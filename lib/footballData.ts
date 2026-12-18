@@ -329,3 +329,15 @@ export async function getMatch(id: number | string): Promise<{ match: Match | nu
   const { data, error } = await fdFetch<Match>(`/matches/${id}`, 60)
   return { match: data, error }
 }
+
+// The deterministic "is this season actually over" check the prediction
+// generation engine uses before resolving any league-winner/top-four/
+// relegation prediction — never resolve off a table that still has games
+// left to play. Fetches the whole competition's match list (cached 5 min,
+// same as getMatches) and confirms nothing is left in a non-terminal state.
+export async function isSeasonComplete(code: string): Promise<{ complete: boolean; error: string | null }> {
+  const { rows, error } = await getMatches(code)
+  if (rows.length === 0) return { complete: false, error }
+  const complete = rows.every((m) => TERMINAL_STATUSES.has(m.status))
+  return { complete, error }
+}

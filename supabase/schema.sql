@@ -456,3 +456,78 @@ create table if not exists group_members (
 );
 create index if not exists group_members_group_idx on group_members (group_id);
 alter table group_members enable row level security;
+
+-- Automated standalone-prediction engine. Additive columns on the existing
+-- `predictions` table — the match-scoped templates and their unique index
+-- above are untouched. These support the new non-match categories
+-- ('season' league-winner/top-four/relegation/rivalry/milestone templates,
+-- future 'topic' news-sourced predictions) that lib/predictionGeneration.ts
+-- generates deterministically from standings + fd_player_stats.
+alter table predictions add column if not exists related_team_id integer;
+alter table predictions add column if not exists related_player_id integer;
+alter table predictions add column if not exists season integer;
+-- Template-specific extras that don't deserve their own column (e.g.
+-- {"metric":"points","threshold":90} for a team milestone, or
+-- {"rivalTeamId":123} for a "finish above rival" prediction).
+alter table predictions add column if not exists params jsonb;
+-- The generator's own duplicate guard for non-match predictions, e.g.
+-- "team:57:PL:2026:league_winner" or "player:1125:PL:2026:goal_milestone:30"
+-- — one deterministic string per distinct real-world question, checked
+-- before insert and enforced here so a concurrent run can't double-insert.
+alter table predictions add column if not exists dedupe_key text;
+create unique index if not exists predictions_dedupe_key_idx on predictions (dedupe_key) where dedupe_key is not null;
+-- Editorial "feature on homepage" flag — separate from genuine popularity
+-- (participation-sorted), so Discover's Popular Football Debates section
+-- can show curated picks without pretending they're the most-voted ones.
+alter table predictions add column if not exists featured boolean not null default false;
+-- Where this prediction came from. 'ai_news' is reserved for a later phase
+-- (AI-assisted, news-sourced drafts requiring admin approval) — included
+-- now purely so that phase doesn't need another migration.
+alter table predictions drop constraint if exists predictions_source_check;
+alter table predictions add column if not exists source text not null default 'template';
+alter table predictions add constraint predictions_source_check
+  check (source in ('template', 'manual', 'ai_news'));
+
+-- Admin on/off switch per generation template, and a couple of tunables the
+-- admin dashboard can change without a code deploy (how many candidates a
+-- run considers, the minimum relevance score to publish).
+create table if not exists prediction_templates (
+  key text primary key,
+  label text not null,
+  category text not null,
+  enabled boolean not null default true,
+  max_per_run integer not null default 5,
+  min_score numeric not null default 0,
+  updated_at timestamptz not null default now()
+);
+alter table prediction_templates enable row level security;
+
+-- One row per scheduled-generation invocation — "review failed generation
+-- jobs" in the admin dashboard reads this, not application logs.
+create table if not exists generation_runs (
+  id bigint generated always as identity primary key,
+  started_at timestamptz not null default now(),
+  finished_at timestamptz,
+  templates_run text[] not null default '{}',
+  generated_count integer not null default 0,
+  skipped_count integer not null default 0,
+  resolved_count integer not null default 0,
+  errors jsonb not null default '[]'::jsonb
+);
+create index if not exists generation_runs_started_idx on generation_runs (started_at desc);
+alter table generation_runs enable row level security;
+
+-- Every admin write (manual prediction, feature toggle, void, template
+-- enable/disable, exceptional-case resolution) logs here — "review
+-- administrative audit logs" in the spec.
+create table if not exists admin_audit_log (
+  id bigint generated always as identity primary key,
+  admin_user_id uuid references auth.users (id) on delete set null,
+  action text not null,
+  target_type text not null,
+  target_id text,
+  detail jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists admin_audit_log_created_idx on admin_audit_log (created_at desc);
+alter table admin_audit_log enable row level security;

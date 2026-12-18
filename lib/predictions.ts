@@ -39,6 +39,12 @@ export interface PredictionRow {
   resolutionMode: ResolutionMode
   competitionCode: string | null
   relatedMatchId: number | null
+  // Added for the standalone (non-match) prediction generation engine —
+  // null on every match-tied row.
+  relatedTeamId: number | null
+  relatedPlayerId: number | null
+  season: number | null
+  featured: boolean
   opensAt: string
   closesAt: string
   status: PredictionStoredStatus
@@ -147,6 +153,30 @@ const MATCH_TEMPLATES: MatchTemplate[] = [
       const ht = m.score.halfTime
       if (!ht || ht.home === null || ht.away === null) return null
       return ht.home + ht.away > 0 ? 0 : 1
+    },
+  },
+  // Match-scoped, not a season tally — resolvable from this fixture's own
+  // final score with zero schema changes, same as btts/over_X_5 above.
+  {
+    key: 'clean_sheet_home',
+    category: 'match',
+    title: (home) => `Will ${home} keep a clean sheet?`,
+    options: () => ['Yes', 'No'],
+    resolve: (m) => {
+      const a = m.score.fullTime.away
+      if (a === null) return null
+      return a === 0 ? 0 : 1
+    },
+  },
+  {
+    key: 'clean_sheet_away',
+    category: 'match',
+    title: (_home, away) => `Will ${away} keep a clean sheet?`,
+    options: () => ['Yes', 'No'],
+    resolve: (m) => {
+      const h = m.score.fullTime.home
+      if (h === null) return null
+      return h === 0 ? 0 : 1
     },
   },
 ]
@@ -331,6 +361,10 @@ interface RawPredictionRow {
   resolution_mode: ResolutionMode
   competition_code: string | null
   related_match_id: number | null
+  related_team_id: number | null
+  related_player_id: number | null
+  season: number | null
+  featured: boolean
   opens_at: string
   closes_at: string
   status: PredictionStoredStatus
@@ -351,6 +385,10 @@ function mapPredictionRow(row: RawPredictionRow): PredictionRow {
     resolutionMode: row.resolution_mode,
     competitionCode: row.competition_code,
     relatedMatchId: row.related_match_id,
+    relatedTeamId: row.related_team_id ?? null,
+    relatedPlayerId: row.related_player_id ?? null,
+    season: row.season ?? null,
+    featured: row.featured ?? false,
     opensAt: row.opens_at,
     closesAt: row.closes_at,
     status: row.status,
@@ -359,6 +397,22 @@ function mapPredictionRow(row: RawPredictionRow): PredictionRow {
     createdAt: row.created_at,
     options: (row.options ?? []).slice().sort((a: PredictionOption, b: PredictionOption) => a.sortOrder - b.sortOrder),
   }
+}
+
+// Standalone (non-match) predictions — the season/player/topic questions
+// the generation engine produces, for Discover's "Popular Football
+// Debates" section and the admin dashboard's prediction list.
+export async function getOpenStandalonePredictions(limit = 30): Promise<PredictionRow[]> {
+  if (!dbConfigured()) return []
+  const supabase = getSupabase()
+  const { data } = await supabase
+    .from('predictions')
+    .select('*, options:prediction_options(id, label, sort_order)')
+    .is('related_match_id', null)
+    .eq('status', 'open')
+    .order('id', { ascending: false })
+    .limit(limit)
+  return (data ?? []).map(mapPredictionRow)
 }
 
 export interface PredictionTally {
