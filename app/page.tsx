@@ -54,6 +54,14 @@ function pickFeaturedTemplate(index: number): string {
   return index === 0 ? 'match_winner' : 'over_2_5'
 }
 
+// Without this, Next statically prerenders the homepage once at build time
+// and serves that frozen snapshot on every request — even though its data
+// (predictions, standings, live matches) changes constantly. This page
+// happened to have no dynamic-API usage visible to Next's static-generation
+// pass, so it slipped through as "static" while every other data-driven
+// page here already opts out explicitly.
+export const dynamic = 'force-dynamic'
+
 export default async function DiscoverPage({ searchParams }: { searchParams: { league?: string } }) {
   const configured = footballDataConfigured()
   if (!configured) {
