@@ -600,7 +600,7 @@ export async function resolveSeasonPredictions(): Promise<{ resolved: number; fl
     try {
       const { data } = await supabase
         .from('predictions')
-        .select('id, template_key, competition_code, season, related_team_id, related_player_id, params, options:prediction_options(id, sort_order)')
+        .select('id, template_key, competition_code, season, related_team_id, related_player_id, params, options:prediction_options!prediction_options_prediction_id_fkey(id, sort_order)')
         .eq('competition_code', code)
         .eq('status', 'open')
         .in('template_key', SEASON_TEMPLATE_KEYS)

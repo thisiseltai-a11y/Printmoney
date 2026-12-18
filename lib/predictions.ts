@@ -261,7 +261,7 @@ export async function resolveMatchPredictions(match: Match): Promise<void> {
   const supabase = getSupabase()
   const { data: openPredictions } = await supabase
     .from('predictions')
-    .select('id, template_key, options:prediction_options(id, sort_order)')
+    .select('id, template_key, options:prediction_options!prediction_options_prediction_id_fkey(id, sort_order)')
     .eq('related_match_id', match.id)
     .eq('status', 'open')
 
@@ -320,7 +320,7 @@ export async function getPredictionsForMatch(matchId: number): Promise<Predictio
   const supabase = getSupabase()
   const { data } = await supabase
     .from('predictions')
-    .select('*, options:prediction_options(id, label, sort_order)')
+    .select('*, options:prediction_options!prediction_options_prediction_id_fkey(id, label, sort_order)')
     .eq('related_match_id', matchId)
     .order('id', { ascending: true })
   return (data ?? []).map(mapPredictionRow)
@@ -335,7 +335,7 @@ export async function getPredictionsForMatches(matchIds: number[]): Promise<Map<
   const supabase = getSupabase()
   const { data } = await supabase
     .from('predictions')
-    .select('*, options:prediction_options(id, label, sort_order)')
+    .select('*, options:prediction_options!prediction_options_prediction_id_fkey(id, label, sort_order)')
     .in('related_match_id', matchIds)
     .order('id', { ascending: true })
   for (const raw of (data ?? []) as RawPredictionRow[]) {
@@ -353,7 +353,7 @@ export async function getPrediction(id: number): Promise<PredictionRow | null> {
   const supabase = getSupabase()
   const { data } = await supabase
     .from('predictions')
-    .select('*, options:prediction_options(id, label, sort_order)')
+    .select('*, options:prediction_options!prediction_options_prediction_id_fkey(id, label, sort_order)')
     .eq('id', id)
     .maybeSingle()
   return data ? mapPredictionRow(data) : null
@@ -415,7 +415,7 @@ export async function getOpenStandalonePredictions(limit = 30): Promise<Predicti
   const supabase = getSupabase()
   const { data } = await supabase
     .from('predictions')
-    .select('*, options:prediction_options(id, label, sort_order)')
+    .select('*, options:prediction_options!prediction_options_prediction_id_fkey(id, label, sort_order)')
     .is('related_match_id', null)
     .eq('status', 'open')
     .order('id', { ascending: false })
