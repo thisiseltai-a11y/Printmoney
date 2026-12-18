@@ -200,11 +200,19 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
       standingsByCode.set(code, await getStandings(code))
     })
   )
-  const debateTeamLookup = new Map<number, { name: string; crest: string | null; competitionCode: string }>()
+  const debateTeamLookup = new Map<
+    number,
+    { name: string; shortName: string | null; crest: string | null; competitionCode: string }
+  >()
   for (const code of GENERATION_COMPETITIONS) {
     const rows = standingsByCode.get(code)?.rows ?? []
     for (const row of rows) {
-      debateTeamLookup.set(row.team.id, { name: row.team.name, crest: row.team.crest, competitionCode: code })
+      debateTeamLookup.set(row.team.id, {
+        name: row.team.name,
+        shortName: row.team.shortName ?? null,
+        crest: row.team.crest,
+        competitionCode: code,
+      })
     }
   }
   const competitionNameByCode = new Map(SUPPORTED_COMPETITIONS.map((c) => [c.code, c.name]))
@@ -223,7 +231,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
 
   return (
     <div className="mx-auto max-w-screen-2xl px-4 py-8 sm:px-6">
-      <section className="relative overflow-hidden rounded-card border border-line bg-bg px-6 py-10 sm:px-10 sm:py-14">
+      <section className="relative overflow-hidden rounded-card border border-line bg-bg px-5 py-4 sm:px-10 sm:py-14">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0"
@@ -238,14 +246,14 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
           }}
         />
         <div className="relative">
-          <h1 className="font-grotesk text-3xl font-extrabold leading-tight text-ink sm:text-4xl">
+          <h1 className="font-grotesk text-xl font-extrabold leading-tight text-ink sm:text-4xl">
             {SITE_TAGLINE} <span className="text-accent">{SITE_TAGLINE_ACCENT}</span>
           </h1>
-          <p className="mt-2 text-sm text-muted sm:text-base">{SITE_SUBTAGLINE}</p>
+          <p className="mt-1 text-xs text-muted sm:mt-2 sm:text-base">{SITE_SUBTAGLINE}</p>
         </div>
       </section>
 
-      <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+      <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
         {filters.map((f) => (
           <Link
             key={f.label}
@@ -259,38 +267,8 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
         ))}
       </div>
 
-      {live.rows.length > 0 && (
-        <section className="mt-6 rounded-card border border-line bg-panel p-5">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-grotesk text-lg font-semibold text-ink">
-              <Radio className="h-4 w-4 text-live" /> Live Now
-            </h2>
-            <Link href="/live" className="text-xs font-medium text-accent hover:underline">
-              View all →
-            </Link>
-          </div>
-          <div className="divide-y divide-line">
-            {live.rows.slice(0, 4).map((m) => (
-              <MatchRow key={m.id} match={m} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {upcomingMatches.length > 0 && (
-        <section className="mt-6 rounded-card border border-line bg-panel p-5">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-grotesk text-lg font-semibold text-ink">Upcoming Match</h2>
-            <Link href="/upcoming" className="text-xs font-medium text-accent hover:underline">
-              View all →
-            </Link>
-          </div>
-          <MatchRow match={upcomingMatches[0]} />
-        </section>
-      )}
-
-      <div className="mt-6 flex items-center justify-between">
-        <h2 className="font-grotesk text-lg font-semibold text-ink">Predictions — {competition.name}</h2>
+      <div className="mt-4 flex items-center justify-between">
+        <h2 className="font-grotesk text-base font-semibold text-ink sm:text-lg">Predictions — {competition.name}</h2>
         <LeagueSelect competitions={SUPPORTED_COMPETITIONS.map((c) => ({ code: c.code, name: c.name }))} paramName="league" />
       </div>
 
@@ -302,7 +280,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
           No upcoming fixtures in the next 10 days for {competition.name}.
         </p>
       ) : (
-        <div className="mt-4">
+        <div className="mt-3">
           <TrendingHero
             match={heroCard.match}
             competitionName={competition.name}
@@ -310,31 +288,35 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
             participation={heroCard.participation}
             userVoteOptionId={heroCard.userVoteOptionId}
             isAuthenticated={!!user}
+            path="/"
             commentCount={heroCommentCount}
             isTrending={heroIsTrending}
           />
           {restTrending.length > 0 && (
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {restTrending.map(({ match, prediction, participation, userVoteOptionId }, i) => (
-                <div key={prediction.id} className={i > 0 ? 'hidden sm:block' : ''}>
-                  <PredictionCard
-                    prediction={prediction}
-                    participation={participation}
-                    userVoteOptionId={userVoteOptionId}
-                    isAuthenticated={!!user}
-                    path="/"
-                    href={`/matches/${match.id}`}
-                    compact
-                    matchContext={{
-                      homeTeam: match.homeTeam,
-                      awayTeam: match.awayTeam,
-                      competitionName: competition.name,
-                      kickoff: match.utcDate,
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
+            <>
+              <h3 className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-muted/70">More Predictions</h3>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {restTrending.map(({ match, prediction, participation, userVoteOptionId }, i) => (
+                  <div key={prediction.id} className={i > 1 ? 'hidden sm:block' : ''}>
+                    <PredictionCard
+                      prediction={prediction}
+                      participation={participation}
+                      userVoteOptionId={userVoteOptionId}
+                      isAuthenticated={!!user}
+                      path="/"
+                      href={`/matches/${match.id}`}
+                      compact
+                      matchContext={{
+                        homeTeam: match.homeTeam,
+                        awayTeam: match.awayTeam,
+                        competitionName: competition.name,
+                        kickoff: match.utcDate,
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+            </>
           )}
           {restTrending.length > 0 && (
             <Link href="/upcoming" className="mt-3 block text-right text-xs font-medium text-accent hover:underline sm:hidden">
@@ -344,24 +326,61 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
         </div>
       )}
 
-      <section className="mt-6">
-        <div className="mb-3">
-          <h2 className="font-grotesk text-lg font-semibold text-ink">{debatesHeading}</h2>
-          <p className="mt-0.5 text-xs text-muted/70">Season-long questions, generated automatically from real standings and stats.</p>
+      {(live.rows.length > 0 || upcomingMatches.length > 0) && (
+        <section className="mt-5 rounded-card border border-line bg-panel p-3 sm:p-5">
+          {live.rows.length > 0 && (
+            <>
+              <div className="mb-1 flex items-center justify-between">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
+                  <Radio className="h-3.5 w-3.5 text-live" /> Live Now
+                </h2>
+                <Link href="/live" className="text-xs font-medium text-accent hover:underline">
+                  View all →
+                </Link>
+              </div>
+              <div className="divide-y divide-line">
+                {live.rows.slice(0, 2).map((m) => (
+                  <MatchRow key={m.id} match={m} compact />
+                ))}
+              </div>
+            </>
+          )}
+
+          {upcomingMatches.length > 0 && (
+            <>
+              <div className={`mb-1 flex items-center justify-between ${live.rows.length > 0 ? 'mt-3 border-t border-line pt-3' : ''}`}>
+                <h2 className="text-sm font-semibold text-ink">Next Up</h2>
+                <Link href="/upcoming" className="text-xs font-medium text-accent hover:underline">
+                  View all →
+                </Link>
+              </div>
+              <MatchRow match={upcomingMatches[0]} compact />
+            </>
+          )}
+        </section>
+      )}
+
+      <section className="mt-5">
+        <div className="mb-2">
+          <h2 className="font-grotesk text-base font-semibold text-ink sm:text-lg">{debatesHeading}</h2>
+          <p className="mt-0.5 text-xs text-muted/70">Football&apos;s biggest questions. What&apos;s your take?</p>
         </div>
         {debatesToShow.length === 0 ? (
           <p className="rounded-card border border-line bg-panel px-4 py-10 text-center text-sm text-muted">
             No standalone debates yet — check back soon, or vote on a match prediction above to start one trending.
           </p>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {debatesToShow.map((prediction, i) => {
               const team = prediction.relatedTeamId ? debateTeamLookup.get(prediction.relatedTeamId) ?? null : null
               return (
-                <div key={prediction.id} className={i > 0 ? 'hidden sm:block' : ''}>
+                <div key={prediction.id} className={i > 1 ? 'hidden sm:block' : ''}>
                   <DebateCard
                     prediction={prediction}
                     participation={standaloneParticipation.get(prediction.id) ?? { tallies: [], totalVotes: 0 }}
+                    userVoteOptionId={standaloneUserVotes.get(prediction.id) ?? null}
+                    isAuthenticated={!!user}
+                    path="/"
                     team={team}
                     competitionName={team ? competitionNameByCode.get(team.competitionCode) ?? null : null}
                   />
@@ -373,11 +392,11 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
       </section>
 
       {resolvedCards.length > 0 && (
-        <section className="mt-6">
-          <h2 className="mb-3 font-grotesk text-lg font-semibold text-ink">Recently Resolved</h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <section className="mt-5">
+          <h2 className="mb-2 font-grotesk text-base font-semibold text-ink sm:text-lg">Recently Resolved</h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {resolvedCards.map(({ match, prediction, participation }, i) => (
-              <div key={prediction.id} className={i > 0 ? 'hidden sm:block' : ''}>
+              <div key={prediction.id} className={i > 1 ? 'hidden sm:block' : ''}>
                 <ResolvedCard
                   prediction={prediction}
                   participation={participation}

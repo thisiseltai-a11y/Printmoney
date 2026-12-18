@@ -53,7 +53,18 @@ export interface Competition {
 export interface StandingTeam {
   id: number
   name: string
+  // football-data.org already sends these on every team object; they were
+  // just never declared here. Real vendor data, never derived/guessed.
+  shortName?: string | null
+  tla?: string | null
   crest: string | null
+}
+
+// A shorter, still-recognizable display name for tight layouts (compact
+// cards, match strips) — the API's own shortName (e.g. "Tottenham" instead
+// of "Tottenham Hotspur FC"), never a name we invent ourselves.
+export function shortTeamName(team: { name: string; shortName?: string | null }): string {
+  return team.shortName || team.name
 }
 
 export interface StandingRow {
@@ -80,6 +91,8 @@ export interface MatchLineupPlayer {
 export interface MatchTeam {
   id: number
   name: string
+  shortName?: string | null
+  tla?: string | null
   crest: string | null
   // Only present on a single match's own detail fetch (GET /matches/{id}),
   // never on a list endpoint — and even there, football-data.org doesn't

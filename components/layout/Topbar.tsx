@@ -165,7 +165,7 @@ export default function Topbar({
   onMenuClick: () => void
 }) {
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-panel/90 px-4 backdrop-blur sm:px-6">
+    <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-line bg-panel/90 px-3 backdrop-blur sm:h-16 sm:gap-3 sm:px-6">
       <button
         onClick={onMenuClick}
         aria-label="Open menu"
@@ -179,7 +179,7 @@ export default function Topbar({
         alt="BackYourTake"
         width={1838}
         height={301}
-        className="h-5 w-auto sm:hidden"
+        className="h-4 w-auto sm:hidden"
       />
 
       <span className="hidden shrink-0 rounded-sm border border-line bg-raised px-3 py-1.5 text-xs font-medium text-muted lg:inline-block">

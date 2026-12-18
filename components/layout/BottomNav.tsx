@@ -17,7 +17,10 @@ export default function BottomNav({ username }: { username: string | null }) {
   ]
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-stretch border-t border-line bg-panel/95 backdrop-blur sm:hidden">
+    <nav
+      className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-stretch border-t border-line bg-panel/95 backdrop-blur sm:hidden"
+      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+    >
       {items.map(({ href, label, icon: Icon }) => {
         const active = pathname === href
         return (

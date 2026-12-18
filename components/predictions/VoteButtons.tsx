@@ -62,7 +62,7 @@ export default function VoteButtons({
 
   return (
     <div>
-      <div className="flex flex-wrap gap-2">
+      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
         {options.map((opt) => {
           const selected = optimisticVoteOptionId === opt.id
           return (
@@ -70,7 +70,7 @@ export default function VoteButtons({
               key={opt.id}
               type="button"
               onClick={() => pick(opt.id)}
-              className={`rounded-sm border px-4 py-2 text-sm font-semibold transition ${
+              className={`truncate rounded-sm border px-3 py-2 text-sm font-semibold transition ${
                 selected
                   ? 'border-accent bg-accent text-bg'
                   : 'border-line bg-raised text-ink hover:border-accent/50'

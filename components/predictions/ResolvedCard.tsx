@@ -24,16 +24,16 @@ export default function ResolvedCard({
     winner?.label === 'No' ? 'bg-critical/15 text-critical' : winner?.label === 'Yes' ? 'bg-good/15 text-good' : 'bg-accent/15 text-accent'
 
   return (
-    <div className="rounded-card border border-line bg-panel p-4">
-      <div className="mb-3 flex items-center justify-between gap-2">
+    <div className="rounded-card border border-line bg-panel p-3">
+      <div className="mb-2 flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1 rounded-full bg-good/15 px-2.5 py-1 text-[11px] font-semibold text-good">
           ✓ Resolved
         </span>
       </div>
 
       {crest && (
-        <div className="mb-3 flex justify-center">
-          <Image src={crest} alt="" width={48} height={48} className="h-11 w-11 object-contain" unoptimized />
+        <div className="mb-2 flex justify-center">
+          <Image src={crest} alt="" width={32} height={32} className="h-7 w-7 object-contain" unoptimized />
         </div>
       )}
 
@@ -41,7 +41,7 @@ export default function ResolvedCard({
         {prediction.title}
       </Link>
 
-      <div className="mt-3 flex items-center justify-between gap-2">
+      <div className="mt-2 flex items-center justify-between gap-2">
         <span className={`rounded-sm px-2.5 py-1 text-xs font-semibold ${resultColor}`}>
           Result: {winner?.label ?? 'Voided'}
         </span>

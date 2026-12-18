@@ -1,12 +1,13 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import { shortTeamName } from '@/lib/footballData'
 import type { PredictionRow, PredictionParticipation } from '@/lib/predictions'
 import { getDisplayStatus } from '@/lib/predictions'
 import VoteButtons from './VoteButtons'
-import PercentageBars, { type BarOption } from './PercentageBars'
+import ParticipationStatus from './ParticipationStatus'
 import ShareButton from './ShareButton'
 
-function buildBarOptions(prediction: PredictionRow, participation: PredictionParticipation): BarOption[] {
+function buildBarOptions(prediction: PredictionRow, participation: PredictionParticipation) {
   const total = participation.totalVotes
   return prediction.options.map((opt) => {
     const votes = participation.tallies.find((t) => t.optionId === opt.id)?.votes ?? 0
@@ -15,31 +16,29 @@ function buildBarOptions(prediction: PredictionRow, participation: PredictionPar
   })
 }
 
-const MIN_VOTES_FOR_PERCENTAGES = 5
-
 export interface MatchContext {
-  homeTeam: { name: string; crest: string | null }
-  awayTeam: { name: string; crest: string | null }
+  homeTeam: { name: string; shortName?: string | null; crest: string | null }
+  awayTeam: { name: string; shortName?: string | null; crest: string | null }
   competitionName: string
   kickoff: string
 }
 
 function MatchContextHeader({ context }: { context: MatchContext }) {
   return (
-    <div className="mb-2 text-xs text-muted">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-ink">
+    <div className="mb-1.5 text-xs text-muted">
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-medium text-ink">
         <span className="flex items-center gap-1">
           {context.homeTeam.crest ? (
             <Image src={context.homeTeam.crest} alt="" width={16} height={16} className="h-4 w-4 shrink-0 object-contain" unoptimized />
           ) : null}
-          {context.homeTeam.name}
+          {shortTeamName(context.homeTeam)}
         </span>
         <span className="text-muted/60">vs</span>
         <span className="flex items-center gap-1">
           {context.awayTeam.crest ? (
             <Image src={context.awayTeam.crest} alt="" width={16} height={16} className="h-4 w-4 shrink-0 object-contain" unoptimized />
           ) : null}
-          {context.awayTeam.name}
+          {shortTeamName(context.awayTeam)}
         </span>
       </div>
       <div className="mt-0.5 flex min-w-0 items-center gap-2">
@@ -76,7 +75,6 @@ export default function PredictionCard({
 }) {
   const displayStatus = getDisplayStatus(prediction)
   const isOpen = displayStatus === 'open'
-  const hasEnoughVotes = participation.totalVotes >= MIN_VOTES_FOR_PERCENTAGES
   const shareUrl = href ?? `/predictions/${prediction.id}`
 
   const titleEl = href ? (
@@ -88,7 +86,7 @@ export default function PredictionCard({
   )
 
   return (
-    <div className={compact ? 'rounded-card border border-line bg-panel p-4' : ''}>
+    <div className={compact ? 'rounded-card border border-line bg-panel p-3 sm:p-4' : ''}>
       {matchContext && <MatchContextHeader context={matchContext} />}
 
       <div className="flex items-start justify-between gap-2">
@@ -96,25 +94,11 @@ export default function PredictionCard({
         <StatusPill displayStatus={displayStatus} />
       </div>
 
-      <div className="mt-3">
-        {participation.totalVotes === 0 ? (
-          <p className="rounded-sm border border-line bg-raised px-3 py-2 text-xs text-muted">
-            Be the first to make a prediction.
-          </p>
-        ) : hasEnoughVotes ? (
-          <PercentageBars
-            options={buildBarOptions(prediction, participation)}
-            caption={`${participation.totalVotes} community ${participation.totalVotes === 1 ? 'prediction' : 'predictions'} — not betting odds`}
-          />
-        ) : (
-          <p className="text-xs text-muted">
-            Only {participation.totalVotes} {participation.totalVotes === 1 ? 'prediction' : 'predictions'} so far — too
-            few to show percentages yet.
-          </p>
-        )}
+      <div className="mt-2">
+        <ParticipationStatus totalVotes={participation.totalVotes} options={buildBarOptions(prediction, participation)} />
       </div>
 
-      <div className="mt-3">
+      <div className="mt-2">
         <VoteButtons
           predictionId={prediction.id}
           options={prediction.options}
@@ -128,11 +112,11 @@ export default function PredictionCard({
         )}
       </div>
 
-      <div className="mt-3 flex items-center gap-3 text-xs text-muted">
-        {commentCount !== undefined && <span>{commentCount} comments</span>}
-        <ShareButton url={shareUrl} title={prediction.title} className="ml-auto" />
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+        {commentCount !== undefined && <span className="whitespace-nowrap">{commentCount} comments</span>}
+        <ShareButton url={shareUrl} title={prediction.title} className="ml-auto whitespace-nowrap" />
         {href && (
-          <Link href={href} className="text-accent hover:underline">
+          <Link href={href} className="whitespace-nowrap text-accent hover:underline">
             View &amp; discuss →
           </Link>
         )}

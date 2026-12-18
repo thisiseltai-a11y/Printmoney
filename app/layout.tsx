@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { Suspense } from 'react'
 import localFont from 'next/font/local'
 import { Analytics } from '@vercel/analytics/next'
@@ -40,6 +40,13 @@ export const metadata: Metadata = {
     type: 'website',
   },
   metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || SITE_URL),
+}
+
+// viewportFit: 'cover' lets the page draw under the iOS home-indicator
+// area so env(safe-area-inset-*) resolves to a real value there — without
+// it, the fixed bottom nav would have nothing to pad against.
+export const viewport: Viewport = {
+  viewportFit: 'cover',
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

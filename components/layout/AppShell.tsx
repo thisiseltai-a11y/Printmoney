@@ -50,7 +50,7 @@ export default function AppShell({
         username={identity.username}
         isAdmin={isAdmin}
       />
-      <div className="flex min-h-screen min-w-0 flex-1 flex-col pb-16 sm:pb-0">
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] sm:pb-0">
         <Topbar
           userEmail={identity.userEmail}
           username={identity.username}
