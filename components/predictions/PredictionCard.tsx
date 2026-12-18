@@ -1,8 +1,10 @@
+import Image from 'next/image'
 import Link from 'next/link'
 import type { PredictionRow, PredictionParticipation } from '@/lib/predictions'
 import { getDisplayStatus } from '@/lib/predictions'
 import VoteButtons from './VoteButtons'
 import PercentageBars, { type BarOption } from './PercentageBars'
+import ShareButton from './ShareButton'
 
 function buildBarOptions(prediction: PredictionRow, participation: PredictionParticipation): BarOption[] {
   const total = participation.totalVotes
@@ -15,6 +17,42 @@ function buildBarOptions(prediction: PredictionRow, participation: PredictionPar
 
 const MIN_VOTES_FOR_PERCENTAGES = 5
 
+export interface MatchContext {
+  homeTeam: { name: string; crest: string | null }
+  awayTeam: { name: string; crest: string | null }
+  competitionName: string
+  kickoff: string
+}
+
+function MatchContextHeader({ context }: { context: MatchContext }) {
+  return (
+    <div className="mb-2 text-xs text-muted">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-ink">
+        <span className="flex items-center gap-1">
+          {context.homeTeam.crest ? (
+            <Image src={context.homeTeam.crest} alt="" width={16} height={16} className="h-4 w-4 shrink-0 object-contain" unoptimized />
+          ) : null}
+          {context.homeTeam.name}
+        </span>
+        <span className="text-muted/60">vs</span>
+        <span className="flex items-center gap-1">
+          {context.awayTeam.crest ? (
+            <Image src={context.awayTeam.crest} alt="" width={16} height={16} className="h-4 w-4 shrink-0 object-contain" unoptimized />
+          ) : null}
+          {context.awayTeam.name}
+        </span>
+      </div>
+      <div className="mt-0.5 flex min-w-0 items-center gap-2">
+        <span className="min-w-0 truncate">{context.competitionName}</span>
+        <span className="shrink-0 text-muted/50">·</span>
+        <span className="shrink-0">
+          {new Date(context.kickoff).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+        </span>
+      </div>
+    </div>
+  )
+}
+
 export default function PredictionCard({
   prediction,
   participation,
@@ -24,6 +62,7 @@ export default function PredictionCard({
   href,
   commentCount,
   compact = false,
+  matchContext,
 }: {
   prediction: PredictionRow
   participation: PredictionParticipation
@@ -33,10 +72,12 @@ export default function PredictionCard({
   href?: string
   commentCount?: number
   compact?: boolean
+  matchContext?: MatchContext
 }) {
   const displayStatus = getDisplayStatus(prediction)
   const isOpen = displayStatus === 'open'
   const hasEnoughVotes = participation.totalVotes >= MIN_VOTES_FOR_PERCENTAGES
+  const shareUrl = href ?? `/predictions/${prediction.id}`
 
   const titleEl = href ? (
     <Link href={href} className="text-sm font-semibold text-ink hover:text-accent">
@@ -48,6 +89,8 @@ export default function PredictionCard({
 
   return (
     <div className={compact ? 'rounded-card border border-line bg-panel p-4' : ''}>
+      {matchContext && <MatchContextHeader context={matchContext} />}
+
       <div className="flex items-start justify-between gap-2">
         {titleEl}
         <StatusPill displayStatus={displayStatus} />
@@ -56,7 +99,7 @@ export default function PredictionCard({
       <div className="mt-3">
         {participation.totalVotes === 0 ? (
           <p className="rounded-sm border border-line bg-raised px-3 py-2 text-xs text-muted">
-            Be the first to share your prediction.
+            Be the first to make a prediction.
           </p>
         ) : hasEnoughVotes ? (
           <PercentageBars
@@ -87,8 +130,9 @@ export default function PredictionCard({
 
       <div className="mt-3 flex items-center gap-3 text-xs text-muted">
         {commentCount !== undefined && <span>{commentCount} comments</span>}
+        <ShareButton url={shareUrl} title={prediction.title} className="ml-auto" />
         {href && (
-          <Link href={href} className="ml-auto text-accent hover:underline">
+          <Link href={href} className="text-accent hover:underline">
             View &amp; discuss →
           </Link>
         )}

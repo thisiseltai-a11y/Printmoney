@@ -4,6 +4,7 @@ import { MessagesSquare } from 'lucide-react'
 import type { Match, MatchTeam } from '@/lib/footballData'
 import { getDisplayStatus, type PredictionRow, type PredictionParticipation } from '@/lib/predictions'
 import PercentageBars, { type BarOption } from './PercentageBars'
+import ShareButton from './ShareButton'
 
 const MIN_VOTES_FOR_PERCENTAGES = 5
 
@@ -39,6 +40,7 @@ export default function TrendingHero({
   userVoteOptionId,
   isAuthenticated,
   commentCount,
+  isTrending,
 }: {
   match: Match
   competitionName: string
@@ -47,6 +49,10 @@ export default function TrendingHero({
   userVoteOptionId: number | null
   isAuthenticated: boolean
   commentCount: number
+  // Whether this card actually has enough real votes to honestly call it
+  // "trending" — a brand-new slate with zero votes still needs a featured
+  // spot, but never under a label implying popularity it hasn't earned.
+  isTrending: boolean
 }) {
   const displayStatus = getDisplayStatus(prediction)
   const isOpen = displayStatus === 'open'
@@ -55,16 +61,20 @@ export default function TrendingHero({
 
   return (
     <section className="overflow-hidden rounded-card border border-line bg-panel">
-      <div className="relative flex items-center justify-center gap-8 bg-raised/60 px-6 py-6 sm:gap-14 sm:py-8">
-        <span className="absolute left-4 top-4 inline-flex items-center gap-1 rounded-full bg-achievement/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-achievement">
-          🔥 Trending Prediction
-        </span>
-        <span className="absolute right-4 top-4 inline-flex items-center gap-1 rounded-full bg-accent/15 px-3 py-1 text-[11px] font-semibold text-accent">
-          🏆 {competitionName}
-        </span>
-        <TeamCrest team={match.homeTeam} />
-        <span className="font-grotesk text-sm font-bold text-muted/70">VS</span>
-        <TeamCrest team={match.awayTeam} />
+      <div className="bg-raised/60 px-6 py-6 sm:py-8">
+        <div className="mb-4 flex flex-wrap items-center justify-center gap-2">
+          <span className="inline-flex items-center gap-1 rounded-full bg-achievement/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-achievement">
+            {isTrending ? '🔥 Trending Prediction' : '⚡ Featured Match'}
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-3 py-1 text-[11px] font-semibold text-accent">
+            🏆 {competitionName}
+          </span>
+        </div>
+        <div className="flex items-center justify-center gap-8 sm:gap-14">
+          <TeamCrest team={match.homeTeam} />
+          <span className="font-grotesk text-sm font-bold text-muted/70">VS</span>
+          <TeamCrest team={match.awayTeam} />
+        </div>
       </div>
 
       <div className="p-5 sm:p-6">
@@ -85,7 +95,7 @@ export default function TrendingHero({
         <div className="mt-4">
           {participation.totalVotes === 0 ? (
             <p className="rounded-sm border border-line bg-raised px-3 py-2 text-xs text-muted">
-              Be the first to share your prediction.
+              Be the first to make a prediction.
             </p>
           ) : hasEnoughVotes ? (
             <PercentageBars
@@ -105,6 +115,7 @@ export default function TrendingHero({
           <span className="flex items-center gap-1">
             <MessagesSquare className="h-3.5 w-3.5" /> {commentCount} comments
           </span>
+          <ShareButton url={href} title={prediction.title} className="ml-auto" />
         </div>
 
         <Link

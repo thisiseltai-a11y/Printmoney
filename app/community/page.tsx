@@ -43,11 +43,11 @@ export default async function CommunityPage() {
       <div className="mt-6">
         {active.length === 0 ? (
           <p className="rounded-card border border-line bg-panel px-4 py-10 text-center text-sm text-muted">
-            No active discussions yet — be the first to start one from a{' '}
+            Start the conversation. Football is better when fans disagree. Open any{' '}
             <Link href="/upcoming" className="text-accent hover:underline">
               match
             </Link>{' '}
-            page.
+            to get one going.
           </p>
         ) : (
           <div className="divide-y divide-line rounded-card border border-line bg-panel px-4 py-1">

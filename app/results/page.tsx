@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { ListChecks } from 'lucide-react'
 import { getRecentFinishedMatches, SUPPORTED_COMPETITIONS } from '@/lib/footballData'
-import { resolveRecentMatchPredictions } from '@/lib/predictions'
+import { resolveMatchPredictions } from '@/lib/predictions'
 import MatchRow from '@/components/football/MatchRow'
 import FetchError from '@/components/football/FetchError'
 import { SITE_NAME } from '@/config/site'
@@ -13,12 +13,12 @@ export default async function ResultsPage() {
   const results = await Promise.all(
     SUPPORTED_COMPETITIONS.map(async (c) => {
       const { rows, error } = await getRecentFinishedMatches(c.code, 7)
+      // Reuses the rows already fetched above — resolveMatchPredictions
+      // resolves/voids a single match's predictions and does no fetching of
+      // its own, so this never calls football-data.org a second time for
+      // the same data (a prior version did, via a helper that re-fetched).
       if (rows.length > 0) {
-        try {
-          await resolveRecentMatchPredictions(c.code, 7)
-        } catch {
-          // best-effort resolution sweep — never blocks the page
-        }
+        await Promise.all(rows.map((m) => resolveMatchPredictions(m).catch(() => {})))
       }
       return { competition: c, rows, error }
     })

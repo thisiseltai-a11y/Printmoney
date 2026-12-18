@@ -2,6 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import type { PredictionRow, PredictionParticipation } from '@/lib/predictions'
 import PercentageBars, { type BarOption } from './PercentageBars'
+import ShareButton from './ShareButton'
 
 const MIN_VOTES_FOR_PERCENTAGES = 5
 
@@ -65,7 +66,7 @@ export default function DebateCard({
       <div className="mt-3">
         {participation.totalVotes === 0 ? (
           <p className="rounded-sm border border-line bg-raised px-3 py-2 text-xs text-muted">
-            Be the first to share your prediction.
+            Be the first to make a prediction.
           </p>
         ) : hasEnoughVotes ? (
           <PercentageBars
@@ -83,7 +84,8 @@ export default function DebateCard({
       <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted">
         <span>{participation.totalVotes} predicted</span>
         {commentCount !== undefined && <span>{commentCount} comments</span>}
-        <Link href={href} className="ml-auto text-accent hover:underline">
+        <ShareButton url={href} title={prediction.title} className="ml-auto" />
+        <Link href={href} className="text-accent hover:underline">
           View &amp; discuss →
         </Link>
       </div>

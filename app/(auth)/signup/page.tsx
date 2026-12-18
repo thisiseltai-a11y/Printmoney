@@ -31,9 +31,9 @@ export default function SignupPage({
 
   return (
     <div className="mx-auto flex max-w-sm flex-col px-6 py-16">
-      <h1 className="font-grotesk text-2xl font-semibold text-ink">Create a free account</h1>
+      <h1 className="font-grotesk text-2xl font-semibold text-ink">Create your free account</h1>
       <p className="mt-1 text-sm text-muted">
-        Save your predictions and build your reputation.{' '}
+        Save your predictions and build your football reputation.{' '}
         <Link href={loginHref} className="text-accent hover:underline">
           Sign in
         </Link>{' '}

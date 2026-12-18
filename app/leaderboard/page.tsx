@@ -23,7 +23,7 @@ export default async function LeaderboardPage() {
       <div className="mt-6">
         {rows.length === 0 ? (
           <p className="rounded-card border border-line bg-panel px-4 py-10 text-center text-sm text-muted">
-            No one has {LEADERBOARD_MIN_RESOLVED} resolved predictions yet — be the first.
+            Become a founding predictor. Build your record and earn your place — it takes {LEADERBOARD_MIN_RESOLVED} resolved predictions to qualify.
           </p>
         ) : (
           <div className="divide-y divide-line rounded-card border border-line bg-panel px-4 py-1">

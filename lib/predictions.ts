@@ -15,7 +15,6 @@
 // pattern lib/footballDataSync.ts already uses for stat aggregation.
 
 import { getSupabase, dbConfigured } from './supabase'
-import { getUpcomingLeagueMatches, getRecentFinishedMatches } from './footballData'
 import type { Match } from './footballData'
 
 export type PredictionCategory = 'match' | 'player' | 'season' | 'topic'
@@ -294,23 +293,6 @@ export async function resolveMatchPredictions(match: Match): Promise<void> {
       }
     )
   )
-}
-
-// Bulk, idempotent versions of the two functions above — called from the
-// Discover homepage render (so cards exist without waiting for a match-page
-// visit first) and from the existing daily sync cron as a backstop. Matches
-// are independent of each other, so these fan out with Promise.all instead
-// of awaiting one match at a time — on Discover this runs on every request
-// (not just the first), so a sequential loop here is latency every visitor
-// pays, not a one-time cost.
-export async function ensureUpcomingPredictions(competitionCode: string, days = 7): Promise<void> {
-  const { rows } = await getUpcomingLeagueMatches(competitionCode, days)
-  await Promise.all(rows.map((match) => ensurePredictionsForMatch(match, competitionCode)))
-}
-
-export async function resolveRecentMatchPredictions(competitionCode: string, days = 3): Promise<void> {
-  const { rows } = await getRecentFinishedMatches(competitionCode, days)
-  await Promise.all(rows.map((match) => resolveMatchPredictions(match)))
 }
 
 // ---- Reads ---------------------------------------------------------------

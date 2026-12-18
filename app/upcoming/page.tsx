@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { CalendarClock } from 'lucide-react'
 import { getUpcomingLeagueMatches, SUPPORTED_COMPETITIONS } from '@/lib/footballData'
-import { ensureUpcomingPredictions } from '@/lib/predictions'
+import { ensurePredictionsForMatch } from '@/lib/predictions'
 import MatchRow from '@/components/football/MatchRow'
 import FetchError from '@/components/football/FetchError'
 import { SITE_NAME } from '@/config/site'
@@ -16,14 +16,11 @@ export default async function UpcomingPage() {
       // Awaited (not fire-and-forget): a serverless function can be frozen
       // right after the response is sent, so a detached background write
       // isn't guaranteed to finish. Keeps the prediction pipeline topped up
-      // for whatever matches people are actually browsing.
+      // for whatever matches people are actually browsing. Reuses the rows
+      // already fetched above instead of calling a helper that would
+      // re-fetch the same football-data.org endpoint a second time.
       if (rows.length > 0) {
-        try {
-          await ensureUpcomingPredictions(c.code, 10)
-        } catch {
-          // best-effort — a page shouldn't 500 because prediction
-          // generation hiccuped
-        }
+        await Promise.all(rows.map((m) => ensurePredictionsForMatch(m, c.code).catch(() => {})))
       }
       return { competition: c, rows, error }
     })

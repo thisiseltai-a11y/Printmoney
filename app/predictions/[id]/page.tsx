@@ -8,7 +8,7 @@ import {
   getUserVote,
   getDisplayStatus,
 } from '@/lib/predictions'
-import { getMatch } from '@/lib/footballData'
+import { getMatch, SUPPORTED_COMPETITIONS } from '@/lib/footballData'
 import { ensureDiscussionRoom, getRoomMessages } from '@/lib/chat'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { getUsername } from '@/lib/userProfiles'
@@ -62,11 +62,6 @@ export default async function PredictionPage({ params }: { params: { id: string 
       </nav>
 
       <div className="mt-3 rounded-card border border-line bg-panel p-6">
-        {match && (
-          <p className="text-xs font-medium uppercase tracking-wide text-muted/70">
-            {new Date(match.utcDate).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
-          </p>
-        )}
         <PredictionCard
           prediction={prediction}
           participation={participation}
@@ -74,6 +69,19 @@ export default async function PredictionPage({ params }: { params: { id: string 
           isAuthenticated={!!user}
           path={path}
           commentCount={messages.length}
+          matchContext={
+            match
+              ? {
+                  homeTeam: match.homeTeam,
+                  awayTeam: match.awayTeam,
+                  competitionName:
+                    SUPPORTED_COMPETITIONS.find((c) => c.code === prediction.competitionCode)?.name ??
+                    match.competition?.name ??
+                    'Football',
+                  kickoff: match.utcDate,
+                }
+              : undefined
+          }
         />
         <p className="mt-4 border-t border-line pt-4 text-xs text-muted">
           <span className="font-semibold text-ink">Resolution:</span> {prediction.resolutionCriteria}

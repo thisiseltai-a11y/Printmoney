@@ -14,13 +14,14 @@ import { computeLeagueInsights } from '@/lib/insights'
 import { searchPlayers } from '@/lib/playerStats'
 import {
   ensurePredictionsForMatch,
-  resolveRecentMatchPredictions,
+  resolveMatchPredictions,
   getPredictionsForMatches,
   getPredictionParticipationBatch,
   getUserVotesBatch,
   getOpenStandalonePredictions,
 } from '@/lib/predictions'
 import { ensureSeasonPredictionsFresh, GENERATION_COMPETITIONS } from '@/lib/predictionGeneration'
+import { discoveryScore, MIN_VOTES_FOR_TRENDING } from '@/lib/discoveryRanking'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { getActiveRooms } from '@/lib/chat'
 import { getLeaderboard } from '@/lib/userProfiles'
@@ -116,10 +117,19 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
     userVoteOptionId: upcomingUserVotes.get(prediction.id) ?? null,
   }))
 
-  // Trending = highest genuine participation among what's open right now —
-  // never a fabricated ranking.
-  const trending = upcomingCardsFiltered.slice().sort((a, b) => b.participation.totalVotes - a.participation.totalVotes)
+  // Ranked by real signals (participation, deadline urgency, recency) —
+  // never a fabricated popularity order. A brand-new slate with zero votes
+  // still ranks by what's most actionable (soonest kickoff), it's just not
+  // labeled "trending" below unless it actually has real participation.
+  const trending = upcomingCardsFiltered
+    .slice()
+    .sort(
+      (a, b) =>
+        discoveryScore({ totalVotes: b.participation.totalVotes, closesAt: b.prediction.closesAt, createdAt: b.prediction.createdAt }) -
+        discoveryScore({ totalVotes: a.participation.totalVotes, closesAt: a.prediction.closesAt, createdAt: a.prediction.createdAt })
+    )
   const [heroCard, ...restTrending] = trending
+  const heroIsTrending = (heroCard?.participation.totalVotes ?? 0) >= MIN_VOTES_FOR_TRENDING
   // Real comment count only — from the same active-rooms data the "Active
   // Discussions" rail already fetched, never a separate guess. A match
   // with no discussion yet (or none in the last 2 weeks) just shows 0.
@@ -127,9 +137,10 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
     (heroCard && activeRooms.find((r) => r.subjectType === 'match' && r.subjectId === String(heroCard.match.id))?.messageCount) ?? 0
 
   // Recently resolved predictions, for the "Recently Resolved" preview.
-  await resolveRecentMatchPredictions(competition.code, 5).catch(() => {
-    // best-effort
-  })
+  // Reuses `recentFinished.rows` fetched above instead of a helper that
+  // would re-fetch the same football-data.org endpoint a second time —
+  // one fewer call against the free tier's 10-req/min limit per render.
+  await Promise.all(recentFinished.rows.map((m) => resolveMatchPredictions(m).catch(() => {})))
   const recentMatches = recentFinished.rows.slice(0, 4)
   const resolvedPredictionsByMatch = await getPredictionsForMatches(recentMatches.map((m) => m.id))
   const resolvedByMatch = recentMatches
@@ -157,17 +168,25 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
     getPredictionParticipationBatch(standaloneIds),
     user ? getUserVotesBatch(standaloneIds, user.id) : Promise.resolve(new Map<number, number>()),
   ])
-  // Featured (editorial) picks always lead; the rest are ranked by real
-  // participation, never a fabricated popularity order — a brand-new
-  // question with zero votes just sorts to the bottom and shows "0 votes"
-  // via PredictionCard's own honest empty state.
+  // Featured (editorial) picks always lead, clearly distinct from the rest —
+  // which are ranked by the same real-signal score as match predictions
+  // (participation, deadline, recency), never a fabricated popularity order.
+  // A brand-new question with zero votes just shows "0 votes" via
+  // PredictionCard's own honest empty state, and the section heading below
+  // only claims "Popular" when something shown actually has real votes.
   const featuredDebates = standalonePredictions.filter((p) => p.featured)
-  const popularDebates = standalonePredictions
+  const rankedDebates = standalonePredictions
     .filter((p) => !p.featured)
     .slice()
-    .sort((a, b) => (standaloneParticipation.get(b.id)?.totalVotes ?? 0) - (standaloneParticipation.get(a.id)?.totalVotes ?? 0))
-    .slice(0, 6)
+    .sort(
+      (a, b) =>
+        discoveryScore({ totalVotes: standaloneParticipation.get(b.id)?.totalVotes ?? 0, closesAt: b.closesAt, createdAt: b.createdAt }) -
+        discoveryScore({ totalVotes: standaloneParticipation.get(a.id)?.totalVotes ?? 0, closesAt: a.closesAt, createdAt: a.createdAt })
+    )
+  const popularDebates = rankedDebates.slice(0, 6)
   const debatesToShow = [...featuredDebates, ...popularDebates]
+  const hasGenuinelyPopularDebates = popularDebates.some((p) => (standaloneParticipation.get(p.id)?.totalVotes ?? 0) >= MIN_VOTES_FOR_TRENDING)
+  const debatesHeading = featuredDebates.length > 0 || hasGenuinelyPopularDebates ? 'Popular Football Debates' : 'Football Debates'
 
   // Crest/name lookup for standalone debates, which can reference a team in
   // either generation competition regardless of the page's selected league
@@ -203,7 +222,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
   const filters = buildFilters(`/leagues/${competition.code}`)
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-screen-2xl px-4 py-8 sm:px-6">
       <section className="relative overflow-hidden rounded-card border border-line bg-bg px-6 py-10 sm:px-10 sm:py-14">
         <div
           aria-hidden
@@ -292,9 +311,10 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
             userVoteOptionId={heroCard.userVoteOptionId}
             isAuthenticated={!!user}
             commentCount={heroCommentCount}
+            isTrending={heroIsTrending}
           />
           {restTrending.length > 0 && (
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {restTrending.map(({ match, prediction, participation, userVoteOptionId }, i) => (
                 <div key={prediction.id} className={i > 0 ? 'hidden sm:block' : ''}>
                   <PredictionCard
@@ -305,6 +325,12 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
                     path="/"
                     href={`/matches/${match.id}`}
                     compact
+                    matchContext={{
+                      homeTeam: match.homeTeam,
+                      awayTeam: match.awayTeam,
+                      competitionName: competition.name,
+                      kickoff: match.utcDate,
+                    }}
                   />
                 </div>
               ))}
@@ -318,10 +344,38 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
         </div>
       )}
 
+      <section className="mt-6">
+        <div className="mb-3">
+          <h2 className="font-grotesk text-lg font-semibold text-ink">{debatesHeading}</h2>
+          <p className="mt-0.5 text-xs text-muted/70">Season-long questions, generated automatically from real standings and stats.</p>
+        </div>
+        {debatesToShow.length === 0 ? (
+          <p className="rounded-card border border-line bg-panel px-4 py-10 text-center text-sm text-muted">
+            No standalone debates yet — check back soon, or vote on a match prediction above to start one trending.
+          </p>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {debatesToShow.map((prediction, i) => {
+              const team = prediction.relatedTeamId ? debateTeamLookup.get(prediction.relatedTeamId) ?? null : null
+              return (
+                <div key={prediction.id} className={i > 0 ? 'hidden sm:block' : ''}>
+                  <DebateCard
+                    prediction={prediction}
+                    participation={standaloneParticipation.get(prediction.id) ?? { tallies: [], totalVotes: 0 }}
+                    team={team}
+                    competitionName={team ? competitionNameByCode.get(team.competitionCode) ?? null : null}
+                  />
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </section>
+
       {resolvedCards.length > 0 && (
         <section className="mt-6">
           <h2 className="mb-3 font-grotesk text-lg font-semibold text-ink">Recently Resolved</h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {resolvedCards.map(({ match, prediction, participation }, i) => (
               <div key={prediction.id} className={i > 0 ? 'hidden sm:block' : ''}>
                 <ResolvedCard
@@ -341,34 +395,6 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
         </section>
       )}
 
-      <section className="mt-6">
-        <div className="mb-3">
-          <h2 className="font-grotesk text-lg font-semibold text-ink">Popular Football Debates</h2>
-          <p className="mt-0.5 text-xs text-muted/70">Season-long questions, generated automatically from real standings and stats.</p>
-        </div>
-        {debatesToShow.length === 0 ? (
-          <p className="rounded-card border border-line bg-panel px-4 py-10 text-center text-sm text-muted">
-            No standalone debates yet — check back soon, or vote on a match prediction above to start one trending.
-          </p>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {debatesToShow.map((prediction, i) => {
-              const team = prediction.relatedTeamId ? debateTeamLookup.get(prediction.relatedTeamId) ?? null : null
-              return (
-                <div key={prediction.id} className={i > 0 ? 'hidden sm:block' : ''}>
-                  <DebateCard
-                    prediction={prediction}
-                    participation={standaloneParticipation.get(prediction.id) ?? { tallies: [], totalVotes: 0 }}
-                    team={team}
-                    competitionName={team ? competitionNameByCode.get(team.competitionCode) ?? null : null}
-                  />
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </section>
-
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section className="rounded-card border border-line bg-panel p-5">
           <div className="mb-3 flex items-center justify-between">
@@ -380,7 +406,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
             </Link>
           </div>
           {roomsWithTitles.filter((r): r is NonNullable<typeof r> => !!r).length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted">No active discussions yet — be the first to start one.</p>
+            <p className="py-6 text-center text-sm text-muted">Start the conversation. Football is better when fans disagree.</p>
           ) : (
             <div className="divide-y divide-line">
               {roomsWithTitles
@@ -409,7 +435,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
             </Link>
           </div>
           {leaderboard.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted">No one qualifies yet — resolve a few predictions to get on the board.</p>
+            <p className="py-6 text-center text-sm text-muted">Become a founding predictor. Build your record and earn your place.</p>
           ) : (
             <div className="divide-y divide-line">
               {leaderboard.map((row, i) => (
@@ -454,7 +480,8 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
           <div>
             <h2 className="font-grotesk text-lg font-semibold text-ink">Join the {SITE_NAME} community</h2>
             <p className="mt-1 text-sm text-muted">
-              Make predictions, discuss football, compete with friends and build your reputation.
+              Make free predictions, build your record, discuss football, compete with friends — and prove what you
+              know.
             </p>
           </div>
           <Link
