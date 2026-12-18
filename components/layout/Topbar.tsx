@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { Bell, Menu, Search, User } from 'lucide-react'
-import Wordmark from '@/components/Wordmark'
 
 interface SearchResults {
   players: { id: number; name: string; teamName: string | null; teamCrest: string | null }[]
@@ -175,7 +174,13 @@ export default function Topbar({
         <Menu className="h-5 w-5" />
       </button>
 
-      <Wordmark className="text-sm sm:hidden" />
+      <Image
+        src="/brand/logo-mark.png"
+        alt="BackYourTake"
+        width={1838}
+        height={301}
+        className="h-5 w-auto sm:hidden"
+      />
 
       <span className="hidden shrink-0 rounded-sm border border-line bg-raised px-3 py-1.5 text-xs font-medium text-muted lg:inline-block">
         Season {season}/{season + 1}

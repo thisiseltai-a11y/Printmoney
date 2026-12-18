@@ -9,7 +9,6 @@ import {
   ListChecks,
   MessagesSquare,
   Trophy,
-  Target,
   Settings,
   X,
   ClipboardList,
@@ -18,7 +17,7 @@ import {
   Heart,
   ShieldCheck,
 } from 'lucide-react'
-import Wordmark from '@/components/Wordmark'
+import Image from 'next/image'
 import { SUPPORTED_COMPETITIONS } from '@/lib/footballData'
 
 const MAIN_ITEMS = [
@@ -71,11 +70,15 @@ function SidebarContent({
 
   return (
     <div className="flex h-full flex-col">
-      <Link href="/" onClick={onNavigate} className="flex items-center gap-2 px-3 py-5">
-        <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-accent text-bg">
-          <Target className="h-4 w-4" />
-        </div>
-        <Wordmark className="text-lg" />
+      <Link href="/" onClick={onNavigate} className="flex items-center px-3 py-5">
+        <Image
+          src="/brand/logo-mark.png"
+          alt="BackYourTake"
+          width={1838}
+          height={301}
+          priority
+          className="h-7 w-auto"
+        />
       </Link>
 
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-6">
