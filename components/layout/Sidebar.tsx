@@ -14,6 +14,8 @@ import {
   X,
   ClipboardList,
   User,
+  Users,
+  Heart,
 } from 'lucide-react'
 import { SITE_NAME } from '@/config/site'
 import { SUPPORTED_COMPETITIONS } from '@/lib/footballData'
@@ -109,6 +111,18 @@ function SidebarContent({ username, onNavigate }: { username: string | null; onN
                   My Profile
                 </span>
               </NavLink>
+              <NavLink href="/groups" active={pathname === '/groups' || pathname.startsWith('/groups/')} onNavigate={onNavigate}>
+                <span className="flex items-center gap-2">
+                  <Users className="h-4 w-4" />
+                  My Groups
+                </span>
+              </NavLink>
+              <NavLink href="/following" active={pathname === '/following'} onNavigate={onNavigate}>
+                <span className="flex items-center gap-2">
+                  <Heart className="h-4 w-4" />
+                  Following
+                </span>
+              </NavLink>
             </div>
           </div>
         )}
@@ -131,6 +145,22 @@ function SidebarContent({ username, onNavigate }: { username: string | null; onN
           </div>
         </div>
       </nav>
+
+      <div className="border-t border-line p-3">
+        <div className="rounded-card border border-line bg-raised/60 p-4 text-center">
+          <p className="font-grotesk text-sm font-semibold text-ink">Compete with your friends</p>
+          <p className="mt-1 text-xs text-muted">
+            Create a private group, make predictions and see who really knows ball.
+          </p>
+          <Link
+            href="/groups"
+            onClick={onNavigate}
+            className="mt-3 flex items-center justify-center gap-1.5 rounded-sm bg-accent py-2 text-xs font-semibold text-bg transition hover:opacity-90"
+          >
+            <Users className="h-3.5 w-3.5" /> Create a Group
+          </Link>
+        </div>
+      </div>
     </div>
   )
 }

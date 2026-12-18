@@ -3,6 +3,9 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { User } from 'lucide-react'
 import { getProfileByUsername, getForecastingRecord, getRecentResolvedPredictions } from '@/lib/userProfiles'
+import { getCurrentUser } from '@/lib/supabase/server'
+import { isFollowing } from '@/lib/following'
+import FollowButton from '@/components/profile/FollowButton'
 import { SITE_NAME } from '@/config/site'
 
 export async function generateMetadata({ params }: { params: { username: string } }): Promise<Metadata> {
@@ -19,9 +22,12 @@ export default async function ProfilePage({ params }: { params: { username: stri
   const profile = await getProfileByUsername(params.username)
   if (!profile) notFound()
 
-  const [record, recent] = await Promise.all([
+  const viewer = await getCurrentUser()
+  const isOwnProfile = viewer?.id === profile.userId
+  const [record, recent, viewerIsFollowing] = await Promise.all([
     getForecastingRecord(profile.userId),
     getRecentResolvedPredictions(profile.userId, 10),
+    viewer && !isOwnProfile ? isFollowing(viewer.id, profile.userId) : Promise.resolve(false),
   ])
 
   return (
@@ -30,13 +36,14 @@ export default async function ProfilePage({ params }: { params: { username: stri
         <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-raised">
           <User className="h-8 w-8 text-muted" />
         </div>
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="font-grotesk text-2xl font-semibold text-ink">{profile.username}</h1>
           {profile.favoriteTeamName && <p className="text-sm text-muted">Fan of {profile.favoriteTeamName}</p>}
           <p className="text-xs text-muted/70">
             Joined {new Date(profile.createdAt).toLocaleDateString([], { month: 'long', year: 'numeric' })}
           </p>
         </div>
+        {viewer && !isOwnProfile && <FollowButton username={profile.username} initiallyFollowing={viewerIsFollowing} />}
       </div>
 
       {profile.bio && <p className="mt-4 text-sm text-ink">{profile.bio}</p>}
