@@ -5,8 +5,9 @@ import { currentSeason } from '@/lib/footballDataSync'
 import { getPlayersByIds, playerStatsConfigured, searchPlayers } from '@/lib/playerStats'
 import FetchError from '@/components/football/FetchError'
 import DataGapNotice from '@/components/DataGapNotice'
+import { SITE_NAME } from '@/config/site'
 
-export const metadata: Metadata = { title: 'Player Comparison: SharpEdge' }
+export const metadata: Metadata = { title: `Player Comparison: ${SITE_NAME}` }
 
 const MAX_COMPARE = 4
 

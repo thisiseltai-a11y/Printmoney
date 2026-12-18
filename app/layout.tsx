@@ -9,7 +9,7 @@ import { getCurrentUser } from '@/lib/supabase/server'
 import { getUsername } from '@/lib/userProfiles'
 import { currentSeason } from '@/lib/footballDataSync'
 import { isAdminEmail } from '@/lib/admin'
-import { SITE_NAME } from '@/config/site'
+import { SITE_NAME, SITE_URL, SITE_DESCRIPTION } from '@/config/site'
 import './globals.css'
 
 // Self-hosted (not next/font/google): the build shouldn't depend on reaching
@@ -30,16 +30,16 @@ const inter = localFont({
 })
 
 export const metadata: Metadata = {
-  title: `${SITE_NAME}: football predictions, live scores & fan community`,
-  description:
-    'Predict match outcomes, see what other fans think, follow live scores and discuss football with the community — free, no betting involved.',
+  title: `${SITE_NAME} — Think You Know Ball? Prove It.`,
+  description: SITE_DESCRIPTION,
   keywords: 'football predictions, score predictions, football community, live scores, league standings, football stats',
   openGraph: {
-    title: `${SITE_NAME}: football predictions, live scores & fan community`,
-    description: 'Predict match outcomes, see what other fans think, and discuss football live.',
+    siteName: SITE_NAME,
+    title: `${SITE_NAME} — Think You Know Ball? Prove It.`,
+    description: SITE_DESCRIPTION,
     type: 'website',
   },
-  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || 'https://rokadechess.com'),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || SITE_URL),
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

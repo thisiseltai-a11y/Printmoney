@@ -248,7 +248,7 @@ drop index if exists fd_sync_queue_pending_idx;
 create index if not exists fd_sync_queue_pending_idx on fd_sync_queue (competition_code, processed, featured) where not processed;
 alter table fd_sync_queue enable row level security;
 
--- SharpEdge prediction/community platform. Additive only — nothing above
+-- BackYourTake prediction/community platform. Additive only — nothing above
 -- this line is touched. All reads/writes from server code go through the
 -- service-role client (lib/supabase.ts's getSupabase()), same as every
 -- table above, so RLS stays enabled-with-no-policy ("default deny") except

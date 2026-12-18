@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
+import { SITE_NAME, SITE_CONTACT_EMAIL } from '@/config/site'
 
 export const metadata: Metadata = {
-  title: 'SharpEdge Privacy Policy',
-  description: 'How SharpEdge collects, uses, and protects your information.',
+  title: `${SITE_NAME} Privacy Policy`,
+  description: `How ${SITE_NAME} collects, uses, and protects your information.`,
 }
 
 export default function PrivacyPolicy() {
@@ -21,11 +22,11 @@ export default function PrivacyPolicy() {
           Your email is used to sign you in and, if we ever add a paid tier, to manage that subscription — no
           billing or payment collection exists yet.
         </Section>
-        <Section title="Sharing">We don&apos;t sell or share your information with anyone outside SharpEdge.</Section>
+        <Section title="Sharing">We don&apos;t sell or share your information with anyone outside {SITE_NAME}.</Section>
         <Section title="Data retention">
           Account data is kept until you ask us to delete it. Contact us to request deletion at any time.
         </Section>
-        <Section title="Contact">Questions about this policy? Reach us at hello@rokadechess.com.</Section>
+        <Section title="Contact">Questions about this policy? Reach us at {SITE_CONTACT_EMAIL}.</Section>
       </div>
     </main>
   )

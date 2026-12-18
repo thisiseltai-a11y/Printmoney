@@ -1,4 +1,5 @@
 import { Resend } from 'resend'
+import { SITE_NAME } from '@/config/site'
 
 export function emailConfigured(): boolean {
   return !!process.env.RESEND_API_KEY
@@ -14,10 +15,10 @@ export async function sendWaitlistConfirmationEmail(to: string, name: string) {
     const firstName = name.trim().split(/\s+/)[0] || 'there'
 
     await resend.emails.send({
-      from: process.env.RESEND_FROM_EMAIL || 'Rokade <onboarding@resend.dev>',
+      from: process.env.RESEND_FROM_EMAIL || `${SITE_NAME} <onboarding@resend.dev>`,
       to,
       subject: "You're on the list",
-      text: `Hey ${firstName},\n\nYou're on the Rokade waitlist. We're lining up chess nights at bars and kava bars around South Florida. You'll be the first to hear when a night near you is set.\n\nRokade`,
+      text: `Hey ${firstName},\n\nYou're on the ${SITE_NAME} waitlist. We'll let you know as soon as we have something to share.\n\n${SITE_NAME}`,
     })
   } catch (err) {
     console.error('sendWaitlistConfirmationEmail failed:', err)

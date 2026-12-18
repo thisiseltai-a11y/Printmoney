@@ -5,8 +5,9 @@ import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { getWatchlist } from '@/lib/watchlist'
 import { toggleWatchlist } from './actions'
+import { SITE_NAME } from '@/config/site'
 
-export const metadata: Metadata = { title: 'Watchlist: SharpEdge' }
+export const metadata: Metadata = { title: `Watchlist: ${SITE_NAME}` }
 
 export default async function WatchlistPage() {
   const user = await getCurrentUser()

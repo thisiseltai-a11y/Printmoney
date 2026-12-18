@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import { Mail } from 'lucide-react'
+import { SITE_NAME, SITE_CONTACT_EMAIL } from '@/config/site'
 
-export const metadata: Metadata = { title: 'Contact: SharpEdge' }
+export const metadata: Metadata = { title: `Contact: ${SITE_NAME}` }
 
 export default function ContactPage() {
   return (
@@ -11,13 +12,13 @@ export default function ContactPage() {
 
       <div className="mt-8 space-y-4">
         <a
-          href="mailto:hello@rokadechess.com"
+          href={`mailto:${SITE_CONTACT_EMAIL}`}
           className="flex items-center gap-3 rounded-card border border-line bg-panel p-4 transition hover:border-accent"
         >
           <Mail className="h-5 w-5 shrink-0 text-accent" />
           <div>
             <p className="font-medium text-ink">Email</p>
-            <p className="text-sm">hello@rokadechess.com</p>
+            <p className="text-sm">{SITE_CONTACT_EMAIL}</p>
           </div>
         </a>
       </div>

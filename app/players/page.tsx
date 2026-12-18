@@ -5,8 +5,9 @@ import { currentSeason } from '@/lib/footballDataSync'
 import { playerStatsConfigured, searchPlayers, type PlayerStatRow } from '@/lib/playerStats'
 import FetchError from '@/components/football/FetchError'
 import DataGapNotice from '@/components/DataGapNotice'
+import { SITE_NAME } from '@/config/site'
 
-export const metadata: Metadata = { title: 'Players: SharpEdge' }
+export const metadata: Metadata = { title: `Players: ${SITE_NAME}` }
 
 const COMPETITIONS: { code: string; name: string }[] = [
   { code: 'PL', name: 'Premier League' },

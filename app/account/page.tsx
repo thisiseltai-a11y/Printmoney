@@ -4,8 +4,9 @@ import { getCurrentUser } from '@/lib/supabase/server'
 import { getUsername } from '@/lib/userProfiles'
 import { signOut } from '../(auth)/actions'
 import { setUsername } from './actions'
+import { SITE_NAME } from '@/config/site'
 
-export const metadata: Metadata = { title: 'Account: SharpEdge' }
+export const metadata: Metadata = { title: `Account: ${SITE_NAME}` }
 
 export default async function AccountPage({
   searchParams,

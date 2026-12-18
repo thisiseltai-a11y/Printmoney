@@ -18,7 +18,7 @@ import {
   Heart,
   ShieldCheck,
 } from 'lucide-react'
-import { SITE_NAME } from '@/config/site'
+import Wordmark from '@/components/Wordmark'
 import { SUPPORTED_COMPETITIONS } from '@/lib/footballData'
 
 const MAIN_ITEMS = [
@@ -75,7 +75,7 @@ function SidebarContent({
         <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-accent text-bg">
           <Target className="h-4 w-4" />
         </div>
-        <span className="font-grotesk text-lg font-semibold text-ink">{SITE_NAME}</span>
+        <Wordmark className="text-lg" />
       </Link>
 
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-6">

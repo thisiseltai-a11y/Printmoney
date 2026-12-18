@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation'
 import { requireAdmin } from '@/lib/admin'
 import { SITE_NAME } from '@/config/site'
 
-export const metadata: Metadata = { title: 'Admin: SharpEdge' }
+export const metadata: Metadata = { title: `Admin: ${SITE_NAME}` }
 
 const TABS = [
   { href: '/admin', label: 'Overview' },

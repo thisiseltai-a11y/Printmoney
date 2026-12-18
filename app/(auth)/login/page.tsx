@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { login } from '../actions'
+import { SITE_NAME } from '@/config/site'
 
-export const metadata: Metadata = { title: 'Sign in: SharpEdge' }
+export const metadata: Metadata = { title: `Sign in: ${SITE_NAME}` }
 
 export default function LoginPage({
   searchParams,
