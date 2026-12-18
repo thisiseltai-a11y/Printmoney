@@ -15,9 +15,9 @@ import { searchPlayers } from '@/lib/playerStats'
 import {
   ensurePredictionsForMatch,
   resolveRecentMatchPredictions,
-  getPredictionsForMatch,
-  getPredictionParticipation,
-  getUserVote,
+  getPredictionsForMatches,
+  getPredictionParticipationBatch,
+  getUserVotesBatch,
 } from '@/lib/predictions'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { getActiveRooms } from '@/lib/chat'
@@ -75,49 +75,55 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
   const insights = computeLeagueInsights(standings.rows, competition.name)
 
   // Upcoming predictions: generate (idempotent) + pick one featured
-  // question per match.
+  // question per match. Batched below (one query per step across all
+  // matches) instead of one query per match — this used to be the slowest
+  // part of the page, since it was doing 3-4 sequential round trips for
+  // each of up to 6 matches.
   const upcomingMatches = upcoming.rows.slice(0, 6)
-  const upcomingCards = await Promise.all(
-    upcomingMatches.map(async (match, i) => {
-      try {
-        await ensurePredictionsForMatch(match, competition.code)
-      } catch {
-        return null
-      }
-      const predictions = await getPredictionsForMatch(match.id)
-      const featured =
-        predictions.find((p) => p.templateKey === pickFeaturedTemplate(i)) ?? predictions[0]
-      if (!featured) return null
-      const [participation, userVoteOptionId] = await Promise.all([
-        getPredictionParticipation(featured.id),
-        user ? getUserVote(featured.id, user.id) : Promise.resolve(null),
-      ])
-      return { match, prediction: featured, participation, userVoteOptionId }
+  await Promise.all(upcomingMatches.map((match) => ensurePredictionsForMatch(match, competition.code).catch(() => {})))
+  const upcomingPredictionsByMatch = await getPredictionsForMatches(upcomingMatches.map((m) => m.id))
+  const featuredByMatch = upcomingMatches
+    .map((match, i) => {
+      const predictions = upcomingPredictionsByMatch.get(match.id) ?? []
+      const featured = predictions.find((p) => p.templateKey === pickFeaturedTemplate(i)) ?? predictions[0]
+      return featured ? { match, prediction: featured } : null
     })
-  )
-  const upcomingCardsFiltered = upcomingCards.filter((c): c is NonNullable<typeof c> => !!c)
+    .filter((c): c is NonNullable<typeof c> => !!c)
+  const featuredIds = featuredByMatch.map((c) => c.prediction.id)
+  const [upcomingParticipation, upcomingUserVotes] = await Promise.all([
+    getPredictionParticipationBatch(featuredIds),
+    user ? getUserVotesBatch(featuredIds, user.id) : Promise.resolve(new Map<number, number>()),
+  ])
+  const upcomingCardsFiltered = featuredByMatch.map(({ match, prediction }) => ({
+    match,
+    prediction,
+    participation: upcomingParticipation.get(prediction.id) ?? { tallies: [], totalVotes: 0 },
+    userVoteOptionId: upcomingUserVotes.get(prediction.id) ?? null,
+  }))
 
   // Trending = highest genuine participation among what's open right now —
   // never a fabricated ranking.
   const trending = upcomingCardsFiltered.slice().sort((a, b) => b.participation.totalVotes - a.participation.totalVotes)
 
   // Recently resolved predictions, for the "Recently Resolved" preview.
-  try {
-    await resolveRecentMatchPredictions(competition.code, 5)
-  } catch {
+  await resolveRecentMatchPredictions(competition.code, 5).catch(() => {
     // best-effort
-  }
-  const resolvedCards = (
-    await Promise.all(
-      recentFinished.rows.slice(0, 4).map(async (match) => {
-        const predictions = await getPredictionsForMatch(match.id)
-        const resolved = predictions.find((p) => p.status === 'resolved' && p.templateKey === 'match_winner')
-        if (!resolved) return null
-        const participation = await getPredictionParticipation(resolved.id)
-        return { match, prediction: resolved, participation }
-      })
-    )
-  ).filter((c): c is NonNullable<typeof c> => !!c)
+  })
+  const recentMatches = recentFinished.rows.slice(0, 4)
+  const resolvedPredictionsByMatch = await getPredictionsForMatches(recentMatches.map((m) => m.id))
+  const resolvedByMatch = recentMatches
+    .map((match) => {
+      const predictions = resolvedPredictionsByMatch.get(match.id) ?? []
+      const resolved = predictions.find((p) => p.status === 'resolved' && p.templateKey === 'match_winner')
+      return resolved ? { match, prediction: resolved } : null
+    })
+    .filter((c): c is NonNullable<typeof c> => !!c)
+  const resolvedParticipation = await getPredictionParticipationBatch(resolvedByMatch.map((c) => c.prediction.id))
+  const resolvedCards = resolvedByMatch.map(({ match, prediction }) => ({
+    match,
+    prediction,
+    participation: resolvedParticipation.get(prediction.id) ?? { tallies: [], totalVotes: 0 },
+  }))
 
   const roomsWithTitles = await Promise.all(
     activeRooms.map(async (r) => {

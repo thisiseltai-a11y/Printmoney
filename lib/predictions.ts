@@ -229,38 +229,50 @@ export async function resolveMatchPredictions(match: Match): Promise<void> {
 
   if (!openPredictions || openPredictions.length === 0) return
 
-  for (const row of openPredictions as unknown as { id: number; template_key: string; options: { id: number; sort_order: number }[] }[]) {
-    if (VOID_MATCH_STATUSES.has(match.status)) {
-      await supabase.from('predictions').update({ status: 'voided' }).eq('id', row.id)
-      continue
-    }
+  // Each prediction row resolves independently — run the updates in
+  // parallel instead of one at a time. This runs on every Discover/match
+  // render that touches a just-finished match, so its latency is on the
+  // critical path of an ordinary page view, not just a one-off job.
+  await Promise.all(
+    (openPredictions as unknown as { id: number; template_key: string; options: { id: number; sort_order: number }[] }[]).map(
+      async (row) => {
+        if (VOID_MATCH_STATUSES.has(match.status)) {
+          await supabase.from('predictions').update({ status: 'voided' }).eq('id', row.id)
+          return
+        }
 
-    const template = MATCH_TEMPLATES.find((t) => t.key === row.template_key)
-    if (!template) continue
-    const winningIndex = template.resolve(match)
-    if (winningIndex === null) continue // shouldn't happen once FINISHED, but never guess
+        const template = MATCH_TEMPLATES.find((t) => t.key === row.template_key)
+        if (!template) return
+        const winningIndex = template.resolve(match)
+        if (winningIndex === null) return // shouldn't happen once FINISHED, but never guess
 
-    const winningOption = row.options.find((o) => o.sort_order === winningIndex)
-    if (!winningOption) continue
+        const winningOption = row.options.find((o) => o.sort_order === winningIndex)
+        if (!winningOption) return
 
-    await supabase
-      .from('predictions')
-      .update({ status: 'resolved', resolved_option_id: winningOption.id, resolved_at: new Date().toISOString() })
-      .eq('id', row.id)
-  }
+        await supabase
+          .from('predictions')
+          .update({ status: 'resolved', resolved_option_id: winningOption.id, resolved_at: new Date().toISOString() })
+          .eq('id', row.id)
+      }
+    )
+  )
 }
 
 // Bulk, idempotent versions of the two functions above — called from the
 // Discover homepage render (so cards exist without waiting for a match-page
-// visit first) and from the existing daily sync cron as a backstop.
+// visit first) and from the existing daily sync cron as a backstop. Matches
+// are independent of each other, so these fan out with Promise.all instead
+// of awaiting one match at a time — on Discover this runs on every request
+// (not just the first), so a sequential loop here is latency every visitor
+// pays, not a one-time cost.
 export async function ensureUpcomingPredictions(competitionCode: string, days = 7): Promise<void> {
   const { rows } = await getUpcomingLeagueMatches(competitionCode, days)
-  for (const match of rows) await ensurePredictionsForMatch(match, competitionCode)
+  await Promise.all(rows.map((match) => ensurePredictionsForMatch(match, competitionCode)))
 }
 
 export async function resolveRecentMatchPredictions(competitionCode: string, days = 3): Promise<void> {
   const { rows } = await getRecentFinishedMatches(competitionCode, days)
-  for (const match of rows) await resolveMatchPredictions(match)
+  await Promise.all(rows.map((match) => resolveMatchPredictions(match)))
 }
 
 // ---- Reads ---------------------------------------------------------------
@@ -274,6 +286,28 @@ export async function getPredictionsForMatch(matchId: number): Promise<Predictio
     .eq('related_match_id', matchId)
     .order('id', { ascending: true })
   return (data ?? []).map(mapPredictionRow)
+}
+
+// One query for every match's predictions instead of one query per match —
+// used by the Discover homepage, which shows predictions for 10+ matches
+// at once and would otherwise pay 10+ sequential-feeling round trips.
+export async function getPredictionsForMatches(matchIds: number[]): Promise<Map<number, PredictionRow[]>> {
+  const byMatch = new Map<number, PredictionRow[]>()
+  if (!dbConfigured() || matchIds.length === 0) return byMatch
+  const supabase = getSupabase()
+  const { data } = await supabase
+    .from('predictions')
+    .select('*, options:prediction_options(id, label, sort_order)')
+    .in('related_match_id', matchIds)
+    .order('id', { ascending: true })
+  for (const raw of (data ?? []) as RawPredictionRow[]) {
+    const row = mapPredictionRow(raw)
+    if (row.relatedMatchId === null) continue
+    const existing = byMatch.get(row.relatedMatchId)
+    if (existing) existing.push(row)
+    else byMatch.set(row.relatedMatchId, [row])
+  }
+  return byMatch
 }
 
 export async function getPrediction(id: number): Promise<PredictionRow | null> {
@@ -359,6 +393,44 @@ export async function getUserVote(predictionId: number, userId: string): Promise
     .eq('user_id', userId)
     .maybeSingle()
   return data?.option_id ?? null
+}
+
+// Batched versions of the two reads above — one query for every card on a
+// page instead of one query per card. Discover renders ~10+ prediction
+// cards per request; fetching their tallies/votes one at a time was most
+// of why that page felt slow.
+export async function getPredictionParticipationBatch(predictionIds: number[]): Promise<Map<number, PredictionParticipation>> {
+  const byPrediction = new Map<number, PredictionParticipation>()
+  if (!dbConfigured() || predictionIds.length === 0) return byPrediction
+  const supabase = getSupabase()
+  const { data } = await supabase.from('prediction_votes').select('prediction_id, option_id').in('prediction_id', predictionIds)
+  const counts = new Map<number, Map<number, number>>()
+  const totals = new Map<number, number>()
+  for (const row of data ?? []) {
+    totals.set(row.prediction_id, (totals.get(row.prediction_id) ?? 0) + 1)
+    const perOption = counts.get(row.prediction_id) ?? new Map<number, number>()
+    perOption.set(row.option_id, (perOption.get(row.option_id) ?? 0) + 1)
+    counts.set(row.prediction_id, perOption)
+  }
+  for (const predictionId of predictionIds) {
+    const perOption = counts.get(predictionId)
+    const tallies = perOption ? Array.from(perOption.entries()).map(([optionId, votes]) => ({ optionId, votes })) : []
+    byPrediction.set(predictionId, { tallies, totalVotes: totals.get(predictionId) ?? 0 })
+  }
+  return byPrediction
+}
+
+export async function getUserVotesBatch(predictionIds: number[], userId: string): Promise<Map<number, number>> {
+  const byPrediction = new Map<number, number>()
+  if (!dbConfigured() || predictionIds.length === 0) return byPrediction
+  const supabase = getSupabase()
+  const { data } = await supabase
+    .from('prediction_votes')
+    .select('prediction_id, option_id')
+    .in('prediction_id', predictionIds)
+    .eq('user_id', userId)
+  for (const row of data ?? []) byPrediction.set(row.prediction_id, row.option_id)
+  return byPrediction
 }
 
 export interface MyVoteRow {
