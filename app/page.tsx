@@ -30,6 +30,7 @@ import FeaturedInsights from '@/components/football/FeaturedInsights'
 import TopScorers from '@/components/football/TopScorers'
 import MatchRow from '@/components/football/MatchRow'
 import PredictionCard from '@/components/predictions/PredictionCard'
+import TrendingHero from '@/components/predictions/TrendingHero'
 import { SITE_NAME, SITE_TAGLINE, SITE_TAGLINE_ACCENT, SITE_SUBTAGLINE } from '@/config/site'
 
 const FILTERS = [
@@ -104,6 +105,12 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
   // Trending = highest genuine participation among what's open right now —
   // never a fabricated ranking.
   const trending = upcomingCardsFiltered.slice().sort((a, b) => b.participation.totalVotes - a.participation.totalVotes)
+  const [heroCard, ...restTrending] = trending
+  // Real comment count only — from the same active-rooms data the "Active
+  // Discussions" rail already fetched, never a separate guess. A match
+  // with no discussion yet (or none in the last 2 weeks) just shows 0.
+  const heroCommentCount =
+    (heroCard && activeRooms.find((r) => r.subjectType === 'match' && r.subjectId === String(heroCard.match.id))?.messageCount) ?? 0
 
   // Recently resolved predictions, for the "Recently Resolved" preview.
   await resolveRecentMatchPredictions(competition.code, 5).catch(() => {
@@ -184,26 +191,39 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
       {standings.error && <div className="mt-3"><FetchError message={standings.error} /></div>}
       {upcoming.error && <div className="mt-3"><FetchError message={upcoming.error} /></div>}
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {trending.length === 0 ? (
-          <p className="col-span-full rounded-card border border-line bg-panel px-4 py-10 text-center text-sm text-muted">
-            No upcoming fixtures in the next 10 days for {competition.name}.
-          </p>
-        ) : (
-          trending.map(({ match, prediction, participation, userVoteOptionId }) => (
-            <PredictionCard
-              key={prediction.id}
-              prediction={prediction}
-              participation={participation}
-              userVoteOptionId={userVoteOptionId}
-              isAuthenticated={!!user}
-              path="/"
-              href={`/matches/${match.id}`}
-              compact
-            />
-          ))
-        )}
-      </div>
+      {!heroCard ? (
+        <p className="mt-4 rounded-card border border-line bg-panel px-4 py-10 text-center text-sm text-muted">
+          No upcoming fixtures in the next 10 days for {competition.name}.
+        </p>
+      ) : (
+        <div className="mt-4">
+          <TrendingHero
+            match={heroCard.match}
+            competitionName={competition.name}
+            prediction={heroCard.prediction}
+            participation={heroCard.participation}
+            userVoteOptionId={heroCard.userVoteOptionId}
+            isAuthenticated={!!user}
+            commentCount={heroCommentCount}
+          />
+          {restTrending.length > 0 && (
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {restTrending.map(({ match, prediction, participation, userVoteOptionId }) => (
+                <PredictionCard
+                  key={prediction.id}
+                  prediction={prediction}
+                  participation={participation}
+                  userVoteOptionId={userVoteOptionId}
+                  isAuthenticated={!!user}
+                  path="/"
+                  href={`/matches/${match.id}`}
+                  compact
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {resolvedCards.length > 0 && (
         <section className="mt-6">
@@ -304,6 +324,23 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
           <FeaturedInsights insights={insights} />
         </section>
       </div>
+
+      {!user && (
+        <section className="mt-6 flex flex-col items-center justify-between gap-4 rounded-card border border-line bg-raised/60 px-6 py-6 sm:flex-row">
+          <div>
+            <h2 className="font-grotesk text-lg font-semibold text-ink">Join the {SITE_NAME} community</h2>
+            <p className="mt-1 text-sm text-muted">
+              Make predictions, discuss football, compete with friends and build your reputation.
+            </p>
+          </div>
+          <Link
+            href="/signup"
+            className="shrink-0 rounded-sm bg-accent px-5 py-2.5 text-sm font-semibold text-bg transition hover:opacity-90"
+          >
+            Create free account
+          </Link>
+        </section>
+      )}
     </div>
   )
 }
