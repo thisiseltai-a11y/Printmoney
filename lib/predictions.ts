@@ -172,37 +172,43 @@ export async function ensurePredictionsForMatch(match: Match, competitionCode: s
   const missing = MATCH_TEMPLATES.filter((t) => !existingKeys.has(t.key))
   if (missing.length === 0) return
 
-  for (const template of missing) {
-    const home = match.homeTeam.name
-    const away = match.awayTeam.name
-    const options = template.options(home, away)
+  // Templates for the same match are independent rows — generate them in
+  // parallel instead of one-at-a-time. This path runs on the first page
+  // view of a brand-new match, so cutting it from N sequential round trips
+  // to 1 matters for how responsive that first load feels.
+  await Promise.all(
+    missing.map(async (template) => {
+      const home = match.homeTeam.name
+      const away = match.awayTeam.name
+      const options = template.options(home, away)
 
-    const { data: inserted, error } = await supabase
-      .from('predictions')
-      .insert({
-        category: template.category,
-        template_key: template.key,
-        title: template.title(home, away),
-        resolution_criteria:
-          template.key === 'match_winner'
-            ? `Resolved from the official full-time result of ${home} vs ${away}.`
-            : `Resolved from the official result of ${home} vs ${away}.`,
-        resolution_mode: 'automatic',
-        competition_code: competitionCode,
-        related_match_id: match.id,
-        opens_at: new Date().toISOString(),
-        closes_at: match.utcDate, // locks at kickoff
-        status: 'open',
-      })
-      .select('id')
-      .single()
+      const { data: inserted, error } = await supabase
+        .from('predictions')
+        .insert({
+          category: template.category,
+          template_key: template.key,
+          title: template.title(home, away),
+          resolution_criteria:
+            template.key === 'match_winner'
+              ? `Resolved from the official full-time result of ${home} vs ${away}.`
+              : `Resolved from the official result of ${home} vs ${away}.`,
+          resolution_mode: 'automatic',
+          competition_code: competitionCode,
+          related_match_id: match.id,
+          opens_at: new Date().toISOString(),
+          closes_at: match.utcDate, // locks at kickoff
+          status: 'open',
+        })
+        .select('id')
+        .single()
 
-    if (error || !inserted) continue
+      if (error || !inserted) return
 
-    await supabase.from('prediction_options').insert(
-      options.map((label, i) => ({ prediction_id: inserted.id, label, sort_order: i }))
-    )
-  }
+      await supabase.from('prediction_options').insert(
+        options.map((label, i) => ({ prediction_id: inserted.id, label, sort_order: i }))
+      )
+    })
+  )
 }
 
 // Called wherever a match might be newly FINISHED/POSTPONED/CANCELLED/
