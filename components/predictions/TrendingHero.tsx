@@ -1,9 +1,8 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { Flame, MessagesSquare } from 'lucide-react'
+import { MessagesSquare } from 'lucide-react'
 import type { Match, MatchTeam } from '@/lib/footballData'
 import { getDisplayStatus, type PredictionRow, type PredictionParticipation } from '@/lib/predictions'
-import VoteButtons from './VoteButtons'
 import PercentageBars, { type BarOption } from './PercentageBars'
 
 const MIN_VOTES_FOR_PERCENTAGES = 5
@@ -58,7 +57,10 @@ export default function TrendingHero({
     <section className="overflow-hidden rounded-card border border-line bg-panel">
       <div className="relative flex items-center justify-center gap-8 bg-raised/60 px-6 py-6 sm:gap-14 sm:py-8">
         <span className="absolute left-4 top-4 inline-flex items-center gap-1 rounded-full bg-achievement/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-achievement">
-          <Flame className="h-3.5 w-3.5" /> Trending prediction
+          🔥 Trending Prediction
+        </span>
+        <span className="absolute right-4 top-4 inline-flex items-center gap-1 rounded-full bg-accent/15 px-3 py-1 text-[11px] font-semibold text-accent">
+          🏆 {competitionName}
         </span>
         <TeamCrest team={match.homeTeam} />
         <span className="font-grotesk text-sm font-bold text-muted/70">VS</span>
@@ -98,28 +100,19 @@ export default function TrendingHero({
           )}
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-4 text-xs text-muted">
-            <span>{participation.totalVotes} predictions</span>
-            <span className="flex items-center gap-1">
-              <MessagesSquare className="h-3.5 w-3.5" /> {commentCount} comments
-            </span>
-          </div>
-          {isOpen ? (
-            <VoteButtons
-              predictionId={prediction.id}
-              options={prediction.options}
-              isOpen={isOpen}
-              isAuthenticated={isAuthenticated}
-              userVoteOptionId={userVoteOptionId}
-              path="/"
-            />
-          ) : (
-            <Link href={href} className="text-xs font-medium text-accent hover:underline">
-              View &amp; discuss →
-            </Link>
-          )}
+        <div className="mt-4 flex items-center gap-4 text-xs text-muted">
+          <span>{participation.totalVotes} predicted</span>
+          <span className="flex items-center gap-1">
+            <MessagesSquare className="h-3.5 w-3.5" /> {commentCount} comments
+          </span>
         </div>
+
+        <Link
+          href={href}
+          className="mt-4 block w-full rounded-sm bg-accent px-4 py-3 text-center text-sm font-semibold text-bg transition hover:opacity-90"
+        >
+          {isOpen ? 'Make Your Prediction →' : 'View & discuss →'}
+        </Link>
       </div>
     </section>
   )

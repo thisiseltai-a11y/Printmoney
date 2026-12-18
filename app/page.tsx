@@ -20,7 +20,7 @@ import {
   getUserVotesBatch,
   getOpenStandalonePredictions,
 } from '@/lib/predictions'
-import { ensureSeasonPredictionsFresh } from '@/lib/predictionGeneration'
+import { ensureSeasonPredictionsFresh, GENERATION_COMPETITIONS } from '@/lib/predictionGeneration'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { getActiveRooms } from '@/lib/chat'
 import { getLeaderboard } from '@/lib/userProfiles'
@@ -33,15 +33,19 @@ import TopScorers from '@/components/football/TopScorers'
 import MatchRow from '@/components/football/MatchRow'
 import PredictionCard from '@/components/predictions/PredictionCard'
 import TrendingHero from '@/components/predictions/TrendingHero'
+import DebateCard from '@/components/predictions/DebateCard'
+import ResolvedCard from '@/components/predictions/ResolvedCard'
 import { SITE_NAME, SITE_TAGLINE, SITE_TAGLINE_ACCENT, SITE_SUBTAGLINE } from '@/config/site'
 
-const FILTERS = [
-  { href: '/', label: 'Trending', active: true },
-  { href: '/live', label: 'Live' },
-  { href: '/upcoming', label: 'Upcoming' },
-  { href: '/results', label: 'Recently Resolved' },
-  { href: '/community', label: 'Community' },
-]
+function buildFilters(seasonHref: string) {
+  return [
+    { href: '/', label: 'Discover', active: true },
+    { href: '/live', label: 'Live' },
+    { href: '/upcoming', label: 'Upcoming' },
+    { href: '/players', label: 'Players' },
+    { href: seasonHref, label: 'Season' },
+  ]
+}
 
 // One representative question per match on the Discover grid (the match
 // page's Predictions tab shows all of them) — varied so the feed doesn't
@@ -157,6 +161,27 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
     .slice(0, 6)
   const debatesToShow = [...featuredDebates, ...popularDebates]
 
+  // Crest/name lookup for standalone debates, which can reference a team in
+  // either generation competition regardless of the page's selected league
+  // filter. Both tables are already cached ~10 min by getStandings, so this
+  // is cheap even when it duplicates the `standings` fetch above.
+  const standingsByCode = new Map(
+    GENERATION_COMPETITIONS.map((code) => [code, code === competition.code ? standings : null] as const)
+  )
+  await Promise.all(
+    GENERATION_COMPETITIONS.filter((code) => !standingsByCode.get(code)).map(async (code) => {
+      standingsByCode.set(code, await getStandings(code))
+    })
+  )
+  const debateTeamLookup = new Map<number, { name: string; crest: string | null; competitionCode: string }>()
+  for (const code of GENERATION_COMPETITIONS) {
+    const rows = standingsByCode.get(code)?.rows ?? []
+    for (const row of rows) {
+      debateTeamLookup.set(row.team.id, { name: row.team.name, crest: row.team.crest, competitionCode: code })
+    }
+  }
+  const competitionNameByCode = new Map(SUPPORTED_COMPETITIONS.map((c) => [c.code, c.name]))
+
   const roomsWithTitles = await Promise.all(
     activeRooms.map(async (r) => {
       if (r.subjectType === 'match') {
@@ -167,17 +192,34 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
     })
   )
 
+  const filters = buildFilters(`/leagues/${competition.code}`)
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <section className="rounded-card border border-line bg-panel px-6 py-5">
-        <h1 className="font-grotesk text-xl font-bold text-ink sm:text-2xl">
-          {SITE_TAGLINE} <span className="text-accent">{SITE_TAGLINE_ACCENT}</span>
-        </h1>
-        <p className="mt-1 text-sm text-muted">{SITE_SUBTAGLINE}</p>
+      <section className="relative overflow-hidden rounded-card border border-line bg-bg px-6 py-10 sm:px-10 sm:py-14">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          style={{ background: 'radial-gradient(ellipse at 15% 10%, rgba(59,130,246,0.22), transparent 60%)' }}
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 w-2/3 sm:w-1/2"
+          style={{
+            background:
+              'linear-gradient(115deg, transparent 46%, rgba(59,130,246,0.35) 49%, rgba(59,130,246,0.08) 52%, transparent 56%)',
+          }}
+        />
+        <div className="relative">
+          <h1 className="font-grotesk text-3xl font-extrabold leading-tight text-ink sm:text-4xl">
+            {SITE_TAGLINE} <span className="text-accent">{SITE_TAGLINE_ACCENT}</span>
+          </h1>
+          <p className="mt-2 text-sm text-muted sm:text-base">{SITE_SUBTAGLINE}</p>
+        </div>
       </section>
 
       <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
-        {FILTERS.map((f) => (
+        {filters.map((f) => (
           <Link
             key={f.label}
             href={f.href}
@@ -208,6 +250,18 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
         </section>
       )}
 
+      {upcomingMatches.length > 0 && (
+        <section className="mt-6 rounded-card border border-line bg-panel p-5">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="font-grotesk text-lg font-semibold text-ink">Upcoming Match</h2>
+            <Link href="/upcoming" className="text-xs font-medium text-accent hover:underline">
+              View all →
+            </Link>
+          </div>
+          <MatchRow match={upcomingMatches[0]} />
+        </section>
+      )}
+
       <div className="mt-6 flex items-center justify-between">
         <h2 className="font-grotesk text-lg font-semibold text-ink">Predictions — {competition.name}</h2>
         <LeagueSelect competitions={SUPPORTED_COMPETITIONS.map((c) => ({ code: c.code, name: c.name }))} paramName="league" />
@@ -233,19 +287,25 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
           />
           {restTrending.length > 0 && (
             <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {restTrending.map(({ match, prediction, participation, userVoteOptionId }) => (
-                <PredictionCard
-                  key={prediction.id}
-                  prediction={prediction}
-                  participation={participation}
-                  userVoteOptionId={userVoteOptionId}
-                  isAuthenticated={!!user}
-                  path="/"
-                  href={`/matches/${match.id}`}
-                  compact
-                />
+              {restTrending.map(({ match, prediction, participation, userVoteOptionId }, i) => (
+                <div key={prediction.id} className={i > 0 ? 'hidden sm:block' : ''}>
+                  <PredictionCard
+                    prediction={prediction}
+                    participation={participation}
+                    userVoteOptionId={userVoteOptionId}
+                    isAuthenticated={!!user}
+                    path="/"
+                    href={`/matches/${match.id}`}
+                    compact
+                  />
+                </div>
               ))}
             </div>
+          )}
+          {restTrending.length > 0 && (
+            <Link href="/upcoming" className="mt-3 block text-right text-xs font-medium text-accent hover:underline sm:hidden">
+              View All →
+            </Link>
           )}
         </div>
       )}
@@ -254,19 +314,22 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
         <section className="mt-6">
           <h2 className="mb-3 font-grotesk text-lg font-semibold text-ink">Recently Resolved</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {resolvedCards.map(({ match, prediction, participation }) => (
-              <PredictionCard
-                key={prediction.id}
-                prediction={prediction}
-                participation={participation}
-                userVoteOptionId={null}
-                isAuthenticated={false}
-                path="/"
-                href={`/matches/${match.id}`}
-                compact
-              />
+            {resolvedCards.map(({ match, prediction, participation }, i) => (
+              <div key={prediction.id} className={i > 0 ? 'hidden sm:block' : ''}>
+                <ResolvedCard
+                  prediction={prediction}
+                  participation={participation}
+                  crest={match.homeTeam.crest}
+                  href={`/matches/${match.id}`}
+                />
+              </div>
             ))}
           </div>
+          {resolvedCards.length > 1 && (
+            <Link href="/results" className="mt-3 block text-right text-xs font-medium text-accent hover:underline sm:hidden">
+              View All →
+            </Link>
+          )}
         </section>
       )}
 
@@ -281,18 +344,19 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
           </p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {debatesToShow.map((prediction) => (
-              <PredictionCard
-                key={prediction.id}
-                prediction={prediction}
-                participation={standaloneParticipation.get(prediction.id) ?? { tallies: [], totalVotes: 0 }}
-                userVoteOptionId={standaloneUserVotes.get(prediction.id) ?? null}
-                isAuthenticated={!!user}
-                path="/"
-                href={`/predictions/${prediction.id}`}
-                compact
-              />
-            ))}
+            {debatesToShow.map((prediction, i) => {
+              const team = prediction.relatedTeamId ? debateTeamLookup.get(prediction.relatedTeamId) ?? null : null
+              return (
+                <div key={prediction.id} className={i > 0 ? 'hidden sm:block' : ''}>
+                  <DebateCard
+                    prediction={prediction}
+                    participation={standaloneParticipation.get(prediction.id) ?? { tallies: [], totalVotes: 0 }}
+                    team={team}
+                    competitionName={team ? competitionNameByCode.get(team.competitionCode) ?? null : null}
+                  />
+                </div>
+              )
+            })}
           </div>
         )}
       </section>
