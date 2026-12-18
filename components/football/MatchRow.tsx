@@ -4,15 +4,27 @@ import type { Match, MatchTeam } from '@/lib/footballData'
 
 const LIVE_STATUSES = new Set(['IN_PLAY', 'PAUSED'])
 
-function TeamSide({ team }: { team: MatchTeam }) {
+function TeamSide({ team, align = 'start' }: { team: MatchTeam; align?: 'start' | 'end' }) {
+  const crest = team.crest ? (
+    <Image src={team.crest} alt="" width={20} height={20} className="h-5 w-5 shrink-0 object-contain" unoptimized />
+  ) : (
+    <div className="h-5 w-5 shrink-0 rounded-full bg-raised" />
+  )
+  const name = <span className="truncate text-sm text-ink">{team.name}</span>
+
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-2">
-      {team.crest ? (
-        <Image src={team.crest} alt="" width={20} height={20} className="h-5 w-5 shrink-0 object-contain" unoptimized />
+    <div className={`flex min-w-0 flex-1 items-center gap-2 ${align === 'end' ? 'justify-end' : 'justify-start'}`}>
+      {align === 'end' ? (
+        <>
+          {name}
+          {crest}
+        </>
       ) : (
-        <div className="h-5 w-5 shrink-0 rounded-full bg-raised" />
+        <>
+          {crest}
+          {name}
+        </>
       )}
-      <span className="truncate text-sm text-ink">{team.name}</span>
     </div>
   )
 }
@@ -45,7 +57,7 @@ export default function MatchRow({ match }: { match: Match }) {
         )}
       </div>
 
-      <TeamSide team={match.awayTeam} />
+      <TeamSide team={match.awayTeam} align="end" />
     </Link>
   )
 }
