@@ -555,22 +555,17 @@ export async function castVote(predictionId: number, optionId: number, userId: s
   if (!dbConfigured()) return { ok: false, reason: 'not_found' }
   const supabase = getSupabase()
 
-  const { data: prediction } = await supabase
-    .from('predictions')
-    .select('id, status, opens_at, closes_at')
-    .eq('id', predictionId)
-    .maybeSingle()
+  // These two checks are independent — run them concurrently instead of
+  // sequentially, so this round trip costs one network hop's latency
+  // instead of two.
+  const [{ data: prediction }, { data: option }] = await Promise.all([
+    supabase.from('predictions').select('id, status, opens_at, closes_at').eq('id', predictionId).maybeSingle(),
+    supabase.from('prediction_options').select('id').eq('id', optionId).eq('prediction_id', predictionId).maybeSingle(),
+  ])
   if (!prediction) return { ok: false, reason: 'not_found' }
   if (!isOpenForVoting({ status: prediction.status, opensAt: prediction.opens_at, closesAt: prediction.closes_at })) {
     return { ok: false, reason: 'closed' }
   }
-
-  const { data: option } = await supabase
-    .from('prediction_options')
-    .select('id')
-    .eq('id', optionId)
-    .eq('prediction_id', predictionId)
-    .maybeSingle()
   if (!option) return { ok: false, reason: 'invalid_option' }
 
   await supabase

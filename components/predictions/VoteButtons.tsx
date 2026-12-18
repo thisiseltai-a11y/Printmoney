@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState, useTransition } from 'react'
+import { useOptimistic, useState, useTransition } from 'react'
 import { submitVote } from '@/app/predictions/actions'
 
 export interface VoteOption {
@@ -29,6 +29,11 @@ export default function VoteButtons({
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
+  // Shows the pick immediately on click — the actual round trip (auth check,
+  // write, page revalidation) still has to happen, but the user shouldn't
+  // have to wait for it to see their tap register. Reverts automatically if
+  // the server action's optimistic value doesn't match the real result.
+  const [optimisticVoteOptionId, setOptimisticVoteOptionId] = useOptimistic(userVoteOptionId)
 
   if (!isOpen) return null
 
@@ -41,6 +46,7 @@ export default function VoteButtons({
       return
     }
     startTransition(async () => {
+      setOptimisticVoteOptionId(optionId)
       const result = await submitVote(predictionId, optionId, path)
       if (!result.ok) {
         setError(
@@ -58,14 +64,13 @@ export default function VoteButtons({
     <div>
       <div className="flex flex-wrap gap-2">
         {options.map((opt) => {
-          const selected = userVoteOptionId === opt.id
+          const selected = optimisticVoteOptionId === opt.id
           return (
             <button
               key={opt.id}
               type="button"
-              disabled={pending}
               onClick={() => pick(opt.id)}
-              className={`rounded-sm border px-4 py-2 text-sm font-semibold transition disabled:opacity-60 ${
+              className={`rounded-sm border px-4 py-2 text-sm font-semibold transition ${
                 selected
                   ? 'border-accent bg-accent text-bg'
                   : 'border-line bg-raised text-ink hover:border-accent/50'
@@ -78,8 +83,8 @@ export default function VoteButtons({
         })}
       </div>
       {error && <p className="mt-2 text-xs text-critical">{error}</p>}
-      {isAuthenticated && userVoteOptionId !== null && (
-        <p className="mt-2 text-xs text-muted">Saved — you can change this until it closes.</p>
+      {isAuthenticated && optimisticVoteOptionId !== null && !error && (
+        <p className="mt-2 text-xs text-muted">{pending ? 'Saving…' : 'Saved — you can change this until it closes.'}</p>
       )}
     </div>
   )
