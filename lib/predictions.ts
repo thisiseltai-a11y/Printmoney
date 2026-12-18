@@ -193,10 +193,11 @@ export async function ensurePredictionsForMatch(match: Match, competitionCode: s
   if (!dbConfigured()) return
   const supabase = getSupabase()
 
-  const { data: existing } = await supabase
+  const { data: existing, error: existingError } = await supabase
     .from('predictions')
     .select('template_key')
     .eq('related_match_id', match.id)
+  if (existingError) console.error(`ensurePredictionsForMatch: lookup failed for match ${match.id}:`, existingError)
   const existingKeys = new Set((existing ?? []).map((r) => r.template_key))
 
   const missing = MATCH_TEMPLATES.filter((t) => !existingKeys.has(t.key))
@@ -232,7 +233,14 @@ export async function ensurePredictionsForMatch(match: Match, competitionCode: s
         .select('id')
         .single()
 
-      if (error || !inserted) return
+      if (error || !inserted) {
+        // Silently skipping this template is the right call for a page
+        // render (best-effort, idempotent — the next render just retries),
+        // but a swallowed insert error here previously left "why are there
+        // no predictions for this match" undiagnosable from the outside.
+        if (error) console.error(`ensurePredictionsForMatch: insert failed for template "${template.key}":`, error)
+        return
+      }
 
       await supabase.from('prediction_options').insert(
         options.map((label, i) => ({ prediction_id: inserted.id, label, sort_order: i }))

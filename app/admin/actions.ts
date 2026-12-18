@@ -163,8 +163,13 @@ export async function runGenerationNow() {
   if (!admin) redirect('/')
   if (!dbConfigured()) redirect('/admin')
 
-  await runGenerationCycle()
-  await logAdminAction(admin.id, 'manual_generation_run', 'generation_run')
+  try {
+    await runGenerationCycle()
+    await logAdminAction(admin.id, 'manual_generation_run', 'generation_run')
+  } catch (err) {
+    console.error('runGenerationNow failed:', err)
+    redirect(`/admin?error=${encodeURIComponent('Generation run failed — check the server logs.')}`)
+  }
 
   revalidatePath('/admin')
   revalidatePath('/')

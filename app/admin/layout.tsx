@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { requireAdmin } from '@/lib/admin'
+import { SITE_NAME } from '@/config/site'
 
 export const metadata: Metadata = { title: 'Admin: SharpEdge' }
 
@@ -22,7 +23,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <h1 className="font-grotesk text-2xl font-semibold text-ink">Admin</h1>
+      <Link href="/" className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">
+        ← Back to {SITE_NAME}
+      </Link>
+      <h1 className="mt-3 font-grotesk text-2xl font-semibold text-ink">Admin</h1>
       <p className="mt-1 text-sm text-muted">Oversight for the prediction engine — signed in as {admin.email}.</p>
 
       <div className="mt-4 flex gap-2 overflow-x-auto border-b border-line pb-px">
