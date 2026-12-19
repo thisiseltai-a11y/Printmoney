@@ -1,9 +1,7 @@
-import Image from 'next/image'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { footballDataConfigured, getMatch, getTeamSeasonMatches, getTeamStanding, shortTeamName } from '@/lib/footballData'
 import { currentSeason } from '@/lib/footballDataSync'
-import { computeHomeAwaySplit, computeSeasonOverview, recentForm, buildHeadToHeadInsight, ordinal } from '@/lib/teamAnalytics'
+import { computeHomeAwaySplit, computeSeasonOverview, recentForm, buildHeadToHeadInsight } from '@/lib/teamAnalytics'
 import {
   ensurePredictionsForMatch,
   resolveMatchPredictions,
@@ -17,14 +15,10 @@ import { getCurrentUser } from '@/lib/supabase/server'
 import { getUsername } from '@/lib/userProfiles'
 import ConnectDataNotice from '@/components/ConnectDataNotice'
 import FetchError from '@/components/football/FetchError'
-import MatchTimeline from '@/components/football/MatchTimeline'
-import MatchLineups from '@/components/football/MatchLineups'
-import MatchTabs from '@/components/football/MatchTabs'
+import LiveMatchView from '@/components/football/LiveMatchView'
 import TeamHeadToHead, { type HeadToHeadTeam } from '@/components/football/TeamHeadToHead'
 import PredictionCard from '@/components/predictions/PredictionCard'
 import ChatRoom from '@/components/chat/ChatRoom'
-
-const LIVE_STATUSES = new Set(['IN_PLAY', 'PAUSED'])
 
 export default async function MatchPage({ params }: { params: { id: string } }) {
   if (!footballDataConfigured()) {
@@ -47,10 +41,7 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
     notFound()
   }
 
-  const isLive = LIVE_STATUSES.has(match.status)
   const isFinished = match.status === 'FINISHED'
-  const hasScore = match.score.fullTime.home !== null
-  const hasEvents = (match.goals?.length ?? 0) > 0 || (match.bookings?.length ?? 0) > 0 || (match.substitutions?.length ?? 0) > 0
   const path = `/matches/${params.id}`
 
   const [user, season] = await Promise.all([getCurrentUser(), Promise.resolve(currentSeason())])
@@ -142,40 +133,6 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
       })
     : null
 
-  const overviewContent = (
-    <>
-      {hasEvents && (
-        <section className="rounded-card border border-line bg-panel p-6">
-          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
-            <span aria-hidden>⚽</span> Match events
-          </h2>
-          <p className="mt-1 text-xs text-muted">
-            {isLive ? 'Live goals, cards and substitutions.' : 'Goals, cards and substitutions.'} This data source
-            doesn&apos;t provide possession or shot stats for any match.
-          </p>
-          <div className="mt-4">
-            <MatchTimeline match={match} />
-          </div>
-        </section>
-      )}
-
-      {hasEvents && (
-        <section className="mt-6 rounded-card border border-line bg-panel p-6">
-          <h2 className="text-sm font-semibold text-ink">Lineups</h2>
-          <div className="mt-4">
-            <MatchLineups match={match} />
-          </div>
-        </section>
-      )}
-
-      {!hasEvents && (
-        <section className="rounded-card border border-line bg-panel p-6 text-center text-sm text-muted">
-          Match details will appear here once the fixture is underway. Make your predictions in the meantime.
-        </section>
-      )}
-    </>
-  )
-
   const predictionsContent = (
     <div className="space-y-4">
       {predictionData.length === 0 ? (
@@ -203,7 +160,8 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
     <section className="rounded-card border border-line bg-panel p-6">
       <h2 className="text-sm font-semibold text-ink">Team comparison</h2>
       <p className="mt-1 text-xs text-muted">
-        {isFinished ? "Both teams' form this season." : 'Pre-match form for both teams this season.'}
+        {isFinished ? "Both teams' form this season." : 'Pre-match form for both teams this season.'} This data source
+        doesn&apos;t track possession or shot counts, so the comparison below is based on season form instead.
       </p>
       <div className="mt-4">
         {headToHead ? (
@@ -217,113 +175,27 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      {match.competition && (
-        <p className="text-center">
-          <span className="inline-block rounded-full bg-raised px-3 py-1 text-xs font-medium uppercase tracking-wide text-muted">
-            {match.competition.name}
-          </span>
-        </p>
-      )}
-      <div
-        className={`mt-4 flex items-center justify-center gap-3 rounded-card border p-4 sm:gap-6 sm:p-8 ${
-          isLive
-            ? 'border-live/30 bg-gradient-to-b from-live/10 via-panel to-panel'
-            : 'border-line bg-gradient-to-b from-raised/50 to-panel'
-        }`}
-      >
-        <TeamHeader team={match.homeTeam} position={homeStanding.standing?.row.position ?? null} />
-
-        <div className="flex shrink-0 flex-col items-center">
-          {hasScore ? (
-            <span
-              className={`text-3xl font-bold tracking-tight sm:text-4xl ${
-                isLive ? 'text-live drop-shadow-[0_0_14px_rgba(244,63,94,0.35)]' : 'text-ink'
-              }`}
-            >
-              {match.score.fullTime.home} – {match.score.fullTime.away}
-            </span>
+      <LiveMatchView
+        initialMatch={match}
+        homePosition={homeStanding.standing?.row.position ?? null}
+        awayPosition={awayStanding.standing?.row.position ?? null}
+        predictions={predictionsContent}
+        stats={statsContent}
+        chat={
+          roomId ? (
+            <ChatRoom
+              roomId={roomId}
+              initialMessages={messages}
+              isAuthenticated={!!user}
+              predictionLabel={myPredictionLabel}
+              path={path}
+              viewer={user && username ? { userId: user.id, username } : null}
+            />
           ) : (
-            <span className="text-center text-xs font-semibold text-ink sm:text-lg">
-              {new Date(match.utcDate).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
-            </span>
-          )}
-          <span className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
-            {isLive ? (
-              <>
-                <span className="relative flex h-2 w-2" aria-hidden>
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-live opacity-75" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-live" />
-                </span>
-                <span className="text-live">
-                  Live
-                  {typeof match.minute === 'number' ? ` · ${match.minute}${match.injuryTime ? `+${match.injuryTime}` : ''}'` : ''}
-                </span>
-              </>
-            ) : isFinished ? (
-              'Full time'
-            ) : (
-              match.status
-            )}
-          </span>
-        </div>
-
-        <TeamHeader team={match.awayTeam} position={awayStanding.standing?.row.position ?? null} />
-      </div>
-
-      <div className="mt-6">
-        <MatchTabs
-          overview={overviewContent}
-          predictions={predictionsContent}
-          stats={statsContent}
-          chat={
-            roomId ? (
-              <ChatRoom
-                roomId={roomId}
-                initialMessages={messages}
-                isAuthenticated={!!user}
-                predictionLabel={myPredictionLabel}
-                path={path}
-                viewer={user && username ? { userId: user.id, username } : null}
-              />
-            ) : (
-              <p className="text-sm text-muted">Chat isn&apos;t available right now.</p>
-            )
-          }
-        />
-      </div>
+            <p className="text-sm text-muted">Chat isn&apos;t available right now.</p>
+          )
+        }
+      />
     </div>
-  )
-}
-
-function TeamHeader({
-  team,
-  position,
-}: {
-  team: { id: number; name: string; shortName?: string | null; crest: string | null }
-  // The team's current position in whichever of our 3 tracked competitions
-  // it's found in (see getTeamStanding) — null if the fetch failed or the
-  // team isn't in any of them (e.g. a lower-tier side, or a competition we
-  // don't track), in which case no badge is shown rather than a guess.
-  position?: number | null
-}) {
-  return (
-    <Link
-      href={`/teams/${team.id}`}
-      className="flex w-20 shrink-0 flex-col items-center gap-2 hover:opacity-80 sm:w-28 sm:gap-3"
-    >
-      {team.crest ? (
-        <Image src={team.crest} alt="" width={56} height={56} className="h-10 w-10 object-contain sm:h-14 sm:w-14" unoptimized />
-      ) : (
-        <div className="h-10 w-10 rounded-full bg-raised sm:h-14 sm:w-14" />
-      )}
-      <span className="line-clamp-2 text-center text-xs font-medium leading-snug text-ink sm:text-sm">
-        {shortTeamName(team)}
-      </span>
-      {position != null && (
-        <span className="rounded-full bg-raised px-2 py-0.5 text-[10px] font-semibold text-muted">
-          {ordinal(position)}
-        </span>
-      )}
-    </Link>
   )
 }

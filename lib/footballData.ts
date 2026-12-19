@@ -240,8 +240,10 @@ function toDateParam(d: Date): string {
 // time, so without this a match shows up in both getLiveMatches() and
 // getUpcomingLeagueMatches() at once — the homepage rendered it as both
 // "Live Now" and, with its original kickoff time, "Next Up".
-const TERMINAL_STATUSES = new Set(['FINISHED', 'POSTPONED', 'CANCELLED', 'SUSPENDED', 'AWARDED'])
-const LIVE_STATUSES = new Set(['IN_PLAY', 'PAUSED'])
+// Exported so client components (e.g. LiveMatchView's polling loop) can
+// reuse the exact same status classification instead of redeclaring it.
+export const TERMINAL_STATUSES = new Set(['FINISHED', 'POSTPONED', 'CANCELLED', 'SUSPENDED', 'AWARDED'])
+export const LIVE_STATUSES = new Set(['IN_PLAY', 'PAUSED'])
 function isUpcoming(m: Match): boolean {
   return !TERMINAL_STATUSES.has(m.status) && !LIVE_STATUSES.has(m.status)
 }
