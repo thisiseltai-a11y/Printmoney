@@ -62,7 +62,7 @@ export default function TrendingHero({
   return (
     <section className="overflow-hidden rounded-card border border-line bg-panel">
       <div className="bg-raised/60 px-4 py-3 sm:px-6 sm:py-8">
-        <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5 sm:mb-4 sm:gap-2">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 sm:mb-4 sm:gap-2">
           <span className="inline-flex items-center gap-1 rounded-full bg-achievement/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-achievement sm:px-3 sm:py-1 sm:text-[11px]">
             {isTrending ? '🔥 Trending' : '⚡ Featured'}
           </span>

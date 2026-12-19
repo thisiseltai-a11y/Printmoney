@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { footballDataConfigured, getMatch, getTeamSeasonMatches } from '@/lib/footballData'
+import { footballDataConfigured, getMatch, getTeamSeasonMatches, shortTeamName } from '@/lib/footballData'
 import { currentSeason } from '@/lib/footballDataSync'
 import { computeHomeAwaySplit, computeSeasonOverview, recentForm } from '@/lib/teamAnalytics'
 import {
@@ -189,16 +189,16 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       {match.competition && <p className="text-center text-sm text-muted">{match.competition.name}</p>}
-      <div className="mt-4 flex items-center justify-center gap-6 rounded-card border border-line bg-panel p-8">
+      <div className="mt-4 flex items-center justify-center gap-3 rounded-card border border-line bg-panel p-4 sm:gap-6 sm:p-8">
         <TeamHeader team={match.homeTeam} />
 
-        <div className="flex flex-col items-center">
+        <div className="flex shrink-0 flex-col items-center">
           {hasScore ? (
-            <span className={`text-3xl font-bold ${isLive ? 'text-live' : 'text-ink'}`}>
+            <span className={`text-2xl font-bold ${isLive ? 'text-live' : 'text-ink'} sm:text-3xl`}>
               {match.score.fullTime.home} – {match.score.fullTime.away}
             </span>
           ) : (
-            <span className="text-lg font-semibold text-ink">
+            <span className="text-center text-xs font-semibold text-ink sm:text-lg">
               {new Date(match.utcDate).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
             </span>
           )}
@@ -235,15 +235,20 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
   )
 }
 
-function TeamHeader({ team }: { team: { id: number; name: string; crest: string | null } }) {
+function TeamHeader({ team }: { team: { id: number; name: string; shortName?: string | null; crest: string | null } }) {
   return (
-    <Link href={`/teams/${team.id}`} className="flex flex-1 flex-col items-center gap-3 hover:opacity-80">
+    <Link
+      href={`/teams/${team.id}`}
+      className="flex w-20 shrink-0 flex-col items-center gap-2 hover:opacity-80 sm:w-28 sm:gap-3"
+    >
       {team.crest ? (
-        <Image src={team.crest} alt="" width={56} height={56} className="h-14 w-14 object-contain" unoptimized />
+        <Image src={team.crest} alt="" width={56} height={56} className="h-10 w-10 object-contain sm:h-14 sm:w-14" unoptimized />
       ) : (
-        <div className="h-14 w-14 rounded-full bg-raised" />
+        <div className="h-10 w-10 rounded-full bg-raised sm:h-14 sm:w-14" />
       )}
-      <span className="text-center text-sm font-medium text-ink">{team.name}</span>
+      <span className="line-clamp-2 text-center text-xs font-medium leading-snug text-ink sm:text-sm">
+        {shortTeamName(team)}
+      </span>
     </Link>
   )
 }
