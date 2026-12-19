@@ -20,18 +20,11 @@ interface FdOutcome<T> {
   error: string | null
 }
 
-async function fdFetch<T>(
-  path: string,
-  revalidateSeconds: number,
-  extraHeaders?: Record<string, string>
-): Promise<FdOutcome<T>> {
+async function fdFetch<T>(path: string, revalidateSeconds: number): Promise<FdOutcome<T>> {
   if (!footballDataConfigured()) return { data: null, error: null }
   try {
     const res = await fetch(`${BASE_URL}${path}`, {
-      headers: {
-        'X-Auth-Token': process.env.FOOTBALL_DATA_API_KEY as string,
-        ...extraHeaders,
-      },
+      headers: { 'X-Auth-Token': process.env.FOOTBALL_DATA_API_KEY as string },
       next: { revalidate: revalidateSeconds },
     })
     if (!res.ok) {
@@ -374,18 +367,7 @@ export async function getLiveMatches(): Promise<{ rows: Match[]; error: string |
 // 60s tick. Still one real football-data.org request per match per 20s no
 // matter how many people are watching it — see app/api/matches/[id]/route.ts.
 export async function getMatch(id: number | string): Promise<{ match: Match | null; error: string | null }> {
-  // X-Unfold-Bookings: football-data.org's documented header for this
-  // endpoint controlling whether a player's booking history is "unfolded"
-  // into separate entries. Without it we were only ever rendering whatever
-  // the API returned un-unfolded — a plausible explanation for a player
-  // whose card later upgraded (second yellow -> red) showing only the
-  // first, lower card: the follow-up event may not have been a separate
-  // array entry at all. This sandbox can't reach football-data.org to
-  // confirm the exact default/unfolded shapes, so treat this as a
-  // defensive fix, not a verified one — MatchTimeline already renders every
-  // entry in `bookings[]` independently with no dedup, so if unfolding adds
-  // entries, they'll show up correctly with no further changes needed.
-  const { data, error } = await fdFetch<Match>(`/matches/${id}`, 20, { 'X-Unfold-Bookings': 'true' })
+  const { data, error } = await fdFetch<Match>(`/matches/${id}`, 20)
   return { match: data, error }
 }
 
