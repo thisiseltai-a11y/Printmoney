@@ -117,17 +117,21 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
     userVoteOptionId: upcomingUserVotes.get(prediction.id) ?? null,
   }))
 
-  // Ranked by real signals (participation, deadline urgency, recency) —
-  // never a fabricated popularity order. A brand-new slate with zero votes
-  // still ranks by what's most actionable (soonest kickoff), it's just not
-  // labeled "trending" below unless it actually has real participation.
+  // Match predictions are ordered strictly by kickoff — soonest first —
+  // which is what visitors scanning "what's coming up" expect. The old
+  // discoveryScore blend (participation + urgency + recency) capped urgency
+  // at 1.0 for anything within 48 hours, so two near-term matches could tie
+  // and get reordered by recency/participation instead, putting a later
+  // match ahead of an earlier one. Real participation only breaks a tie
+  // between matches kicking off at the exact same time — never a
+  // fabricated popularity order. It's still not labeled "trending" below
+  // unless it actually has real participation.
   const trending = upcomingCardsFiltered
     .slice()
-    .sort(
-      (a, b) =>
-        discoveryScore({ totalVotes: b.participation.totalVotes, closesAt: b.prediction.closesAt, createdAt: b.prediction.createdAt }) -
-        discoveryScore({ totalVotes: a.participation.totalVotes, closesAt: a.prediction.closesAt, createdAt: a.prediction.createdAt })
-    )
+    .sort((a, b) => {
+      const kickoffDiff = new Date(a.match.utcDate).getTime() - new Date(b.match.utcDate).getTime()
+      return kickoffDiff !== 0 ? kickoffDiff : b.participation.totalVotes - a.participation.totalVotes
+    })
   const [heroCard, ...restTrending] = trending
   const heroIsTrending = (heroCard?.participation.totalVotes ?? 0) >= MIN_VOTES_FOR_TRENDING
   // Real comment count only — from the same active-rooms data the "Active
