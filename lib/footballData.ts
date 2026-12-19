@@ -143,6 +143,16 @@ export interface Match {
   }
   competition?: { id: number; name: string; emblem: string | null }
   venue?: string | null
+  // Live elapsed-minute clock, per football-data.org's own v4 docs sample
+  // (docs.football-data.org/general/v4/match.html shows "minute": 90,
+  // "injuryTime": 7 on a finished match) — only confirmed from that
+  // documentation, not yet seen on a real IN_PLAY response (this sandbox
+  // can't reach football-data.org). The docs also note fields like this
+  // are only guaranteed on a single-match request, not list endpoints, so
+  // this is deliberately not relied on anywhere list-based (e.g. the
+  // Live Now rail) — only on the match detail page's own getMatch() call.
+  minute?: number | null
+  injuryTime?: number | null
   // Only populated on a single match's own detail fetch — see MatchTeam's
   // lineup/bench note above. No possession or shot data exists in this
   // API at any price, so there is deliberately no field for it here.

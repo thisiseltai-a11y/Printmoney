@@ -230,7 +230,15 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
             </span>
           )}
           <span className="mt-1 text-xs font-semibold uppercase tracking-wide text-muted">
-            {isLive ? <span className="text-live">Live</span> : isFinished ? 'Full time' : match.status}
+            {isLive ? (
+              <span className="text-live">
+                Live{typeof match.minute === 'number' ? ` · ${match.minute}${match.injuryTime ? `+${match.injuryTime}` : ''}'` : ''}
+              </span>
+            ) : isFinished ? (
+              'Full time'
+            ) : (
+              match.status
+            )}
           </span>
         </div>
 
