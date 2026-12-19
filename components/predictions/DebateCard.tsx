@@ -88,7 +88,6 @@ export default function DebateCard({
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-        <span className="whitespace-nowrap">{participation.totalVotes} predicted</span>
         {commentCount !== undefined && <span className="whitespace-nowrap">{commentCount} comments</span>}
         <ShareButton url={href} title={prediction.title} className="ml-auto whitespace-nowrap" />
         <Link href={href} className="whitespace-nowrap text-accent hover:underline">

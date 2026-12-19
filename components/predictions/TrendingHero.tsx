@@ -117,7 +117,6 @@ export default function TrendingHero({
         </div>
 
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted sm:mt-4 sm:gap-x-4">
-          <span className="whitespace-nowrap">{participation.totalVotes} predicted</span>
           <span className="flex items-center gap-1 whitespace-nowrap">
             <MessagesSquare className="h-3.5 w-3.5" /> {commentCount} comments
           </span>
