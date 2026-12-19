@@ -6,6 +6,7 @@ import { getDisplayStatus, shortenMatchOptions } from '@/lib/predictions'
 import VoteButtons from './VoteButtons'
 import ParticipationStatus from './ParticipationStatus'
 import ShareButton from './ShareButton'
+import MatchInsight, { type InsightLine } from './MatchInsight'
 
 function buildBarOptions(options: PredictionRow['options'], participation: PredictionParticipation, resolvedOptionId: number | null) {
   const total = participation.totalVotes
@@ -62,6 +63,7 @@ export default function PredictionCard({
   commentCount,
   compact = false,
   matchContext,
+  insight,
 }: {
   prediction: PredictionRow
   participation: PredictionParticipation
@@ -72,6 +74,7 @@ export default function PredictionCard({
   commentCount?: number
   compact?: boolean
   matchContext?: MatchContext
+  insight?: { lines: InsightLine[]; sampleNote: string } | null
 }) {
   const displayStatus = getDisplayStatus(prediction)
   const isOpen = displayStatus === 'open'
@@ -120,6 +123,8 @@ export default function PredictionCard({
           <p className="mt-2 text-xs text-muted">Locked — no more picks until it resolves.</p>
         )}
       </div>
+
+      {insight && <MatchInsight lines={insight.lines} sampleNote={insight.sampleNote} />}
 
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
         {commentCount !== undefined && <span className="whitespace-nowrap">{commentCount} comments</span>}

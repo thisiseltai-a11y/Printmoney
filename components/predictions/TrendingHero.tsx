@@ -6,6 +6,7 @@ import { getDisplayStatus, shortenMatchOptions, type PredictionRow, type Predict
 import ParticipationStatus from './ParticipationStatus'
 import ShareButton from './ShareButton'
 import VoteButtons from './VoteButtons'
+import MatchInsight, { type InsightLine } from './MatchInsight'
 
 function buildBarOptions(options: PredictionRow['options'], participation: PredictionParticipation, resolvedOptionId: number | null) {
   const total = participation.totalVotes
@@ -41,6 +42,7 @@ export default function TrendingHero({
   path,
   commentCount,
   isTrending,
+  insight,
 }: {
   match: Match
   competitionName: string
@@ -54,6 +56,7 @@ export default function TrendingHero({
   // "trending" — a brand-new slate with zero votes still needs a featured
   // spot, but never under a label implying popularity it hasn't earned.
   isTrending: boolean
+  insight?: { lines: InsightLine[]; sampleNote: string } | null
 }) {
   const displayStatus = getDisplayStatus(prediction)
   const isOpen = displayStatus === 'open'
@@ -115,6 +118,8 @@ export default function TrendingHero({
             </Link>
           )}
         </div>
+
+        {insight && <MatchInsight lines={insight.lines} sampleNote={insight.sampleNote} />}
 
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted sm:mt-4 sm:gap-x-4">
           <span className="flex items-center gap-1 whitespace-nowrap">

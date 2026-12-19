@@ -11,6 +11,7 @@ import {
 } from '@/lib/footballData'
 import { currentSeason } from '@/lib/footballDataSync'
 import { computeLeagueInsights } from '@/lib/insights'
+import { buildStandingsInsight } from '@/lib/teamAnalytics'
 import { searchPlayers } from '@/lib/playerStats'
 import {
   ensurePredictionsForMatch,
@@ -89,6 +90,20 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
   ])
 
   const insights = computeLeagueInsights(standings.rows, competition.name)
+
+  // Lightweight insight for match_winner cards on this grid — standings-only
+  // (no head-to-head), built from the `standings.rows` already fetched above
+  // for this competition. Zero extra network/DB calls.
+  const standingsRowByTeamId = new Map(standings.rows.map((row) => [row.team.id, row]))
+  function matchWinnerInsight(match: { homeTeam: { id: number; name: string; shortName?: string | null }; awayTeam: { id: number; name: string; shortName?: string | null } }, templateKey: string | null) {
+    if (templateKey !== 'match_winner') return null
+    return buildStandingsInsight(
+      standingsRowByTeamId.get(match.homeTeam.id),
+      standingsRowByTeamId.get(match.awayTeam.id),
+      match.homeTeam.shortName ?? match.homeTeam.name,
+      match.awayTeam.shortName ?? match.awayTeam.name
+    )
+  }
 
   // Upcoming predictions: generate (idempotent) + pick one featured
   // question per match. Batched below (one query per step across all
@@ -295,6 +310,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
             path="/"
             commentCount={heroCommentCount}
             isTrending={heroIsTrending}
+            insight={matchWinnerInsight(heroCard.match, heroCard.prediction.templateKey)}
           />
           {restTrending.length > 0 && (
             <>
@@ -316,6 +332,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
                         competitionName: competition.name,
                         kickoff: match.utcDate,
                       }}
+                      insight={matchWinnerInsight(match, prediction.templateKey)}
                     />
                   </div>
                 ))}

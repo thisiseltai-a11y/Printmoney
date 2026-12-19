@@ -9,7 +9,7 @@
 // build a real attack/defense rating from, so attack/defense here are this
 // team's goals-for/against **percentile rank within its own competition's
 // table this season** (a real, grounded comparison), not an absolute score.
-import type { Match, TeamStanding } from './footballData'
+import type { Match, TeamStanding, StandingRow } from './footballData'
 
 export type MatchResult = 'W' | 'D' | 'L'
 
@@ -264,4 +264,109 @@ export function computeRadarMetrics(
   const form = recent.length > 0 ? (formPoints / (recent.length * 3)) * 100 : 0
 
   return { attack, defense, form, homeForm: homeSplit.winRate, awayForm: awaySplit.winRate, winRate }
+}
+
+// ---- Prediction card "BackYourTake Insight" ---------------------------
+// Both builders below only format numbers that are already real and
+// already fetched for the page they're used on — no new network/DB calls,
+// no projection or probability of any kind. Each result carries its own
+// sample-size note, and callers always render the fixed "not a guarantee"
+// disclaimer alongside it (see components/predictions/MatchInsight.tsx).
+
+export interface InsightLine {
+  label: string
+  value: string
+}
+
+function ordinal(n: number): string {
+  const rem100 = n % 100
+  if (rem100 >= 11 && rem100 <= 13) return `${n}th`
+  switch (n % 10) {
+    case 1:
+      return `${n}st`
+    case 2:
+      return `${n}nd`
+    case 3:
+      return `${n}rd`
+    default:
+      return `${n}th`
+  }
+}
+
+// Lightweight form, for cards that only have standings in scope (the
+// Discover grid, the featured hero) — league position, season record, and
+// the API's own recent-form string when this competition provides one.
+export function buildStandingsInsight(
+  home: StandingRow | undefined,
+  away: StandingRow | undefined,
+  homeLabel: string,
+  awayLabel: string
+): { lines: InsightLine[]; sampleNote: string } | null {
+  if (!home || !away) return null
+  const describe = (row: StandingRow) =>
+    `${ordinal(row.position)} place, ${row.points} pts (${row.won}W ${row.draw}D ${row.lost}L)${row.form ? ` · recent: ${row.form}` : ''}`
+  return {
+    lines: [
+      { label: homeLabel, value: describe(home) },
+      { label: awayLabel, value: describe(away) },
+    ],
+    sampleNote: `Based on ${home.playedGames} and ${away.playedGames} games played this season.`,
+  }
+}
+
+// Richer form, for the match-detail page — it already computes each
+// team's season overview + home/away split for the Team Comparison block,
+// so this just formats those same numbers. headToHeadMatches should be
+// the subset of the home team's own season-match list already fetched for
+// that block, filtered down to finished meetings against this specific
+// opponent — a real (if often small) sample, never a new query.
+export function buildHeadToHeadInsight(params: {
+  homeLabel: string
+  awayLabel: string
+  homeOverview: SeasonOverview
+  awayOverview: SeasonOverview
+  homeVenueSplit: VenueSplit
+  awayVenueSplit: VenueSplit
+  homeTeamId: number
+  headToHeadMatches: Match[]
+}): { lines: InsightLine[]; sampleNote: string } | null {
+  const { homeLabel, awayLabel, homeOverview, awayOverview, homeVenueSplit, awayVenueSplit, homeTeamId, headToHeadMatches } = params
+  const lines: InsightLine[] = []
+
+  if (homeOverview.playedGames > 0) {
+    lines.push({
+      label: homeLabel,
+      value: `${homeOverview.wins}W ${homeOverview.draws}D ${homeOverview.losses}L this season · ${Math.round(homeVenueSplit.winRate)}% win rate at home (${homeVenueSplit.played} played)`,
+    })
+  }
+  if (awayOverview.playedGames > 0) {
+    lines.push({
+      label: awayLabel,
+      value: `${awayOverview.wins}W ${awayOverview.draws}D ${awayOverview.losses}L this season · ${Math.round(awayVenueSplit.winRate)}% win rate away (${awayVenueSplit.played} played)`,
+    })
+  }
+
+  if (headToHeadMatches.length > 0) {
+    let w = 0
+    let d = 0
+    let l = 0
+    for (const m of headToHeadMatches) {
+      const result = resultFor(m, homeTeamId)
+      if (result === 'W') w++
+      else if (result === 'D') d++
+      else if (result === 'L') l++
+    }
+    lines.push({
+      label: 'Head-to-head this season',
+      value: `${homeLabel} ${w}W ${d}D ${l}L vs ${awayLabel} (${headToHeadMatches.length} meeting${headToHeadMatches.length === 1 ? '' : 's'})`,
+    })
+  }
+
+  if (lines.length === 0) return null
+  return {
+    lines,
+    sampleNote:
+      `Season-to-date: ${homeOverview.playedGames} and ${awayOverview.playedGames} matches played` +
+      (headToHeadMatches.length > 0 ? `, ${headToHeadMatches.length} head-to-head.` : '.'),
+  }
 }

@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { footballDataConfigured, getMatch, getTeamSeasonMatches, shortTeamName } from '@/lib/footballData'
 import { currentSeason } from '@/lib/footballDataSync'
-import { computeHomeAwaySplit, computeSeasonOverview, recentForm } from '@/lib/teamAnalytics'
+import { computeHomeAwaySplit, computeSeasonOverview, recentForm, buildHeadToHeadInsight } from '@/lib/teamAnalytics'
 import {
   ensurePredictionsForMatch,
   resolveMatchPredictions,
@@ -119,6 +119,27 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
     }
   }
 
+  // Reuses the exact same overview/venueSplit numbers just computed above
+  // for the Team Comparison block — no extra fetch. headToHeadMatches is
+  // filtered from the home team's own season-match list already in memory.
+  const matchInsight = headToHead
+    ? buildHeadToHeadInsight({
+        homeLabel: shortTeamName(match.homeTeam),
+        awayLabel: shortTeamName(match.awayTeam),
+        homeOverview: headToHead.home.overview,
+        awayOverview: headToHead.away.overview,
+        homeVenueSplit: headToHead.home.venueSplit,
+        awayVenueSplit: headToHead.away.venueSplit,
+        homeTeamId: match.homeTeam.id,
+        headToHeadMatches: homeSeason.rows.filter(
+          (m) =>
+            m.status === 'FINISHED' &&
+            ((m.homeTeam.id === match.homeTeam.id && m.awayTeam.id === match.awayTeam.id) ||
+              (m.homeTeam.id === match.awayTeam.id && m.awayTeam.id === match.homeTeam.id))
+        ),
+      })
+    : null
+
   const overviewContent = (
     <>
       {isFinished && (
@@ -166,6 +187,7 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
               userVoteOptionId={userVoteOptionId}
               isAuthenticated={!!user}
               path={path}
+              insight={prediction.templateKey === 'match_winner' ? matchInsight : null}
             />
           </div>
         ))
