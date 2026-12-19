@@ -23,9 +23,18 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <Link href="/" className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">
-        ← Back to {SITE_NAME}
-      </Link>
+      {/* Sticky, button-styled (not just a small text link) so it's always
+          reachable without scrolling back up — reported as "can't exit the
+          admin page" on mobile when this was just an inline text link that
+          could scroll out of view above a long dashboard. */}
+      <div className="sticky top-0 z-10 -mx-4 bg-bg px-4 py-2 sm:-mx-6 sm:px-6">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1 rounded-sm border border-line bg-panel px-3 py-1.5 text-sm font-medium text-ink hover:border-accent/50"
+        >
+          ← Back to {SITE_NAME}
+        </Link>
+      </div>
       <h1 className="mt-3 font-grotesk text-2xl font-semibold text-ink">Admin</h1>
       <p className="mt-1 text-sm text-muted">Oversight for the prediction engine — signed in as {admin.email}.</p>
 
