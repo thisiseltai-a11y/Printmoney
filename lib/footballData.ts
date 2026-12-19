@@ -234,9 +234,16 @@ function toDateParam(d: Date): string {
 // window with no status filter and excluding only the terminal statuses
 // client-side is the fix: "upcoming" means "not decided yet", not "one
 // specific status value".
+//
+// LIVE_STATUSES must also be excluded here, not just TERMINAL_STATUSES: a
+// fixture that kicked off stays IN_PLAY/PAUSED (never terminal) until full
+// time, so without this a match shows up in both getLiveMatches() and
+// getUpcomingLeagueMatches() at once — the homepage rendered it as both
+// "Live Now" and, with its original kickoff time, "Next Up".
 const TERMINAL_STATUSES = new Set(['FINISHED', 'POSTPONED', 'CANCELLED', 'SUSPENDED', 'AWARDED'])
+const LIVE_STATUSES = new Set(['IN_PLAY', 'PAUSED'])
 function isUpcoming(m: Match): boolean {
-  return !TERMINAL_STATUSES.has(m.status)
+  return !TERMINAL_STATUSES.has(m.status) && !LIVE_STATUSES.has(m.status)
 }
 
 // football-data.org's own ordering/limit behavior for /teams/{id}/matches
