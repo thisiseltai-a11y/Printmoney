@@ -1,12 +1,24 @@
 'use client'
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { TERMINAL_STATUSES, type Match } from '@/lib/footballData'
+import { TERMINAL_STATUSES, shortTeamName, type Match } from '@/lib/footballData'
 import { SHOW_CARD_EVENTS, SHOW_SUBSTITUTION_EVENTS } from '@/lib/dataCapabilities'
+import { computeLiveProgress } from '@/lib/liveProgress'
+import type { PredictionRow, PredictionParticipation } from '@/lib/predictions'
+import type { InsightLine } from '@/components/predictions/MatchInsight'
 import MatchScoreboard from './MatchScoreboard'
 import MatchTimeline, { eventKeys } from './MatchTimeline'
 import MatchLineups from './MatchLineups'
 import MatchTabs from './MatchTabs'
+import PredictionCard from '@/components/predictions/PredictionCard'
+import LivePredictionTracker from '@/components/predictions/LivePredictionTracker'
+
+export interface MatchPredictionItem {
+  prediction: PredictionRow
+  participation: PredictionParticipation
+  userVoteOptionId: number | null
+  insight?: { lines: InsightLine[]; sampleNote: string } | null
+}
 
 // Tight while the ball's actually rolling, so a goal shows up here well
 // under a minute after it happens — relaxed while waiting for kickoff or
@@ -22,13 +34,17 @@ export default function LiveMatchView({
   homePosition,
   awayPosition,
   predictions,
+  isAuthenticated,
+  path,
   stats,
   chat,
 }: {
   initialMatch: Match
   homePosition: number | null
   awayPosition: number | null
-  predictions: ReactNode
+  predictions: MatchPredictionItem[]
+  isAuthenticated: boolean
+  path: string
   stats: ReactNode
   chat: ReactNode
 }) {
@@ -83,7 +99,57 @@ export default function LiveMatchView({
     (match.goals?.length ?? 0) > 0 ||
     (SHOW_CARD_EVENTS && (match.bookings?.length ?? 0) > 0) ||
     (SHOW_SUBSTITUTION_EVENTS && (match.substitutions?.length ?? 0) > 0)
+  // Lineups are independent of events: they're published around kickoff and
+  // don't depend on a goal happening, so a genuinely 0-0 live match (easy to
+  // sit in for a while, now that cards/subs no longer count toward
+  // hasEvents) should still show them rather than hiding this section for
+  // the whole first half.
+  const hasLineups = (match.homeTeam.lineup?.length ?? 0) > 0 || (match.awayTeam.lineup?.length ?? 0) > 0
   const isLive = match.status === 'IN_PLAY' || match.status === 'PAUSED'
+
+  // Recomputed from the live `match` state on every poll tick (see the
+  // effect above), not just at initial page load — so a viewer who leaves
+  // the page open through the match sees their "on track" status track the
+  // score in real time, same as the scoreboard and timeline already do.
+  // Only computed for predictions the viewer actually voted on: without a
+  // pick there's nothing of theirs to track.
+  const homeLabel = shortTeamName(match.homeTeam)
+  const awayLabel = shortTeamName(match.awayTeam)
+  const predictionsWithProgress = predictions.map((item) => {
+    const pickedOption =
+      item.userVoteOptionId != null ? item.prediction.options.find((o) => o.id === item.userVoteOptionId) : undefined
+    const liveProgress =
+      isLive && pickedOption ? computeLiveProgress(item.prediction.templateKey, pickedOption.label, match, homeLabel, awayLabel) : null
+    return { ...item, liveProgress, pickedLabel: pickedOption?.label ?? null }
+  })
+
+  const liveTrackerItems = predictionsWithProgress
+    .filter((item) => item.liveProgress && item.pickedLabel)
+    .map((item) => ({ id: item.prediction.id, title: item.prediction.title, pickedLabel: item.pickedLabel as string, progress: item.liveProgress! }))
+
+  const predictionsTab = (
+    <div className="space-y-4">
+      {predictionsWithProgress.length === 0 ? (
+        <p className="rounded-card border border-line bg-panel px-4 py-10 text-center text-sm text-muted">
+          No predictions available for this match yet.
+        </p>
+      ) : (
+        predictionsWithProgress.map(({ prediction, participation, userVoteOptionId, insight, liveProgress }) => (
+          <div key={prediction.id} className="rounded-card border border-line bg-panel p-4">
+            <PredictionCard
+              prediction={prediction}
+              participation={participation}
+              userVoteOptionId={userVoteOptionId}
+              isAuthenticated={isAuthenticated}
+              path={path}
+              insight={insight}
+              liveProgress={liveProgress}
+            />
+          </div>
+        ))
+      )}
+    </div>
+  )
 
   const overview = (
     <>
@@ -99,7 +165,7 @@ export default function LiveMatchView({
         </section>
       )}
 
-      {hasEvents && (
+      {hasLineups && (
         <section className="mt-6 rounded-card border border-line bg-panel p-3 sm:p-4">
           <h2 className="text-sm font-semibold text-ink">Lineups</h2>
           <div className="mt-4">
@@ -108,7 +174,7 @@ export default function LiveMatchView({
         </section>
       )}
 
-      {!hasEvents && (
+      {!hasEvents && !hasLineups && (
         <section className="rounded-card border border-line bg-panel p-6 text-center text-sm text-muted">
           Match details will appear here once the fixture is underway. Make your predictions in the meantime.
         </section>
@@ -119,8 +185,13 @@ export default function LiveMatchView({
   return (
     <>
       <MatchScoreboard match={match} homePosition={homePosition} awayPosition={awayPosition} />
+      {isLive && liveTrackerItems.length > 0 && (
+        <div className="mt-4">
+          <LivePredictionTracker items={liveTrackerItems} />
+        </div>
+      )}
       <div className="mt-6">
-        <MatchTabs overview={overview} predictions={predictions} stats={stats} chat={chat} />
+        <MatchTabs overview={overview} predictions={predictionsTab} stats={stats} chat={chat} />
       </div>
       {isLive && <span className="sr-only" role="status" aria-live="polite">Match is live, minute {match.minute ?? ''}</span>}
     </>

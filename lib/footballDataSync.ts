@@ -285,6 +285,38 @@ export async function processQueueBatch(competitionCode: string, season: number,
   return { processed, errors, rateLimited }
 }
 
+export interface CompetitionSyncStatus {
+  total: number
+  processed: number
+  pending: number
+  unverified: number
+}
+
+// Shared by lib/adminDashboard.ts's dashboard display and
+// lib/predictionGeneration.ts's player-milestone gating — "can we currently
+// vouch for this competition's fd_player_stats totals" boils down to the
+// same numbers either way: matches still waiting to be processed
+// (`pending`), and matches marked processed but never confirmed through the
+// idempotent ledger (`unverified` — see count_unverified_processed in
+// supabase/schema.sql, which flags rows the old pre-ledger code processed).
+// Both must be zero before trusting a player's season total as complete.
+export async function getCompetitionSyncStatus(competitionCode: string): Promise<CompetitionSyncStatus> {
+  const supabase = getSupabase()
+  const [{ count: total }, { count: processed }, { data: unverifiedCount }] = await Promise.all([
+    supabase.from('fd_sync_queue').select('id', { count: 'exact', head: true }).eq('competition_code', competitionCode),
+    supabase
+      .from('fd_sync_queue')
+      .select('id', { count: 'exact', head: true })
+      .eq('competition_code', competitionCode)
+      .eq('processed', true),
+    supabase.rpc('count_unverified_processed', { p_competition_code: competitionCode }),
+  ])
+  const t = total ?? 0
+  const p = processed ?? 0
+  const unverified = typeof unverifiedCount === 'number' ? unverifiedCount : 0
+  return { total: t, processed: p, pending: t - p, unverified }
+}
+
 export interface CompetitionTickResult {
   squad: { teams: number; players: number } | 'skipped' | null
   enqueue: { enqueued: number } | null

@@ -17,7 +17,6 @@ import ConnectDataNotice from '@/components/ConnectDataNotice'
 import FetchError from '@/components/football/FetchError'
 import LiveMatchView from '@/components/football/LiveMatchView'
 import TeamHeadToHead, { type HeadToHeadTeam } from '@/components/football/TeamHeadToHead'
-import PredictionCard from '@/components/predictions/PredictionCard'
 import ChatRoom from '@/components/chat/ChatRoom'
 
 export default async function MatchPage({ params }: { params: { id: string } }) {
@@ -133,28 +132,15 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
       })
     : null
 
-  const predictionsContent = (
-    <div className="space-y-4">
-      {predictionData.length === 0 ? (
-        <p className="rounded-card border border-line bg-panel px-4 py-10 text-center text-sm text-muted">
-          No predictions available for this match yet.
-        </p>
-      ) : (
-        predictionData.map(({ prediction, participation, userVoteOptionId }) => (
-          <div key={prediction.id} className="rounded-card border border-line bg-panel p-4">
-            <PredictionCard
-              prediction={{ ...prediction, options: shortenMatchOptions(prediction.options, match.homeTeam, match.awayTeam) }}
-              participation={participation}
-              userVoteOptionId={userVoteOptionId}
-              isAuthenticated={!!user}
-              path={path}
-              insight={prediction.templateKey === 'match_winner' ? matchInsight : null}
-            />
-          </div>
-        ))
-      )}
-    </div>
-  )
+  // Raw data, not rendered JSX — LiveMatchView renders these itself so each
+  // card's liveProgress can be recomputed on every client-side poll tick
+  // against the current (not just initial) score.
+  const predictionItems = predictionData.map(({ prediction, participation, userVoteOptionId }) => ({
+    prediction: { ...prediction, options: shortenMatchOptions(prediction.options, match.homeTeam, match.awayTeam) },
+    participation,
+    userVoteOptionId,
+    insight: prediction.templateKey === 'match_winner' ? matchInsight : null,
+  }))
 
   const statsContent = (
     <section className="rounded-card border border-line bg-panel p-6">
@@ -179,7 +165,9 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
         initialMatch={match}
         homePosition={homeStanding.standing?.row.position ?? null}
         awayPosition={awayStanding.standing?.row.position ?? null}
-        predictions={predictionsContent}
+        predictions={predictionItems}
+        isAuthenticated={!!user}
+        path={path}
         stats={statsContent}
         chat={
           roomId ? (

@@ -19,7 +19,7 @@ import { getSupabase, dbConfigured } from './supabase'
 import { getStandings, getMatches, SUPPORTED_COMPETITIONS, isSeasonComplete } from './footballData'
 import type { StandingRow } from './footballData'
 import { searchPlayers } from './playerStats'
-import { currentSeason } from './footballDataSync'
+import { currentSeason, getCompetitionSyncStatus } from './footballDataSync'
 
 export const GENERATION_COMPETITIONS = ['PL', 'PD'] as const
 
@@ -514,8 +514,22 @@ export async function generateSeasonPredictions(): Promise<{ generated: number; 
         ...relegationCandidates(table, code, season, closesAt),
         ...rivalryCandidates(table, code, season, closesAt),
         ...teamMilestoneCandidates(table, code, season, closesAt),
-        ...(await playerMilestoneCandidates(table, code, season, closesAt)),
       ]
+
+      // Unlike the templates above (all read live getStandings()), player
+      // milestones read our own fd_player_stats, built by the sync pipeline
+      // in lib/footballDataSync.ts — so a new one is only generated once
+      // that pipeline has actually caught up for this competition. Never
+      // guess a fresh prediction off an incomplete/unverified total.
+      const syncStatus = await getCompetitionSyncStatus(code)
+      const statsVerified = syncStatus.pending === 0 && syncStatus.unverified === 0
+      if (statsVerified) {
+        candidates.push(...(await playerMilestoneCandidates(table, code, season, closesAt)))
+      } else {
+        errors.push(
+          `${code}: skipped player-milestone generation — stats not yet verified (${syncStatus.pending} pending, ${syncStatus.unverified} unverified)`
+        )
+      }
 
       const { inserted, skipped: s } = await publishCandidates(candidates, configs)
       generated += inserted
@@ -530,7 +544,10 @@ export async function generateSeasonPredictions(): Promise<{ generated: number; 
 
 // ---- Resolution ------------------------------------------------------
 
-interface SeasonPredictionRow {
+// Exported for lib/__tests__/predictionGeneration.test.ts — this function is
+// pure given its inputs, so it's tested directly rather than through a
+// mocked Supabase round trip.
+export interface SeasonPredictionRow {
   id: number
   template_key: string
   competition_code: string
@@ -541,12 +558,13 @@ interface SeasonPredictionRow {
   options: { id: number; sort_order: number }[]
 }
 
-type ResolveOutcome = { kind: 'resolved'; winningIndex: number } | { kind: 'flag' } | { kind: 'pending' }
+export type ResolveOutcome = { kind: 'resolved'; winningIndex: number } | { kind: 'flag' } | { kind: 'pending' }
 
-async function resolveOne(
+export async function resolveOne(
   row: SeasonPredictionRow,
   table: StandingRow[],
   seasonComplete: boolean,
+  statsVerified: boolean,
   getPlayerGoals: () => Promise<Map<number, number>>
 ): Promise<ResolveOutcome> {
   switch (row.template_key) {
@@ -587,6 +605,12 @@ async function resolveOne(
     case 'player_milestone': {
       const threshold = row.params?.threshold as number | undefined
       if (row.related_player_id == null || threshold == null) return { kind: 'flag' }
+      // Unlike every other case here, this reads our own fd_player_stats
+      // (built by the sync pipeline), not a live football-data.org table —
+      // "unverified" can mean either under- or over-counted, so neither a
+      // 'Yes' nor a 'No' can be trusted until the pipeline has verified this
+      // competition's totals. Never guess off data we can't vouch for.
+      if (!statsVerified) return { kind: 'pending' }
       const goalsByPlayer = await getPlayerGoals()
       const goals = goalsByPlayer.get(row.related_player_id)
       if (goals == null) return seasonComplete ? { kind: 'flag' } : { kind: 'pending' }
@@ -632,6 +656,8 @@ export async function resolveSeasonPredictions(): Promise<{ resolved: number; fl
         continue
       }
       const { complete: seasonComplete } = await isSeasonComplete(code)
+      const syncStatus = await getCompetitionSyncStatus(code)
+      const statsVerified = syncStatus.pending === 0 && syncStatus.unverified === 0
 
       let playerGoals: Map<number, number> | null = null
       const getPlayerGoals = async () => {
@@ -645,7 +671,7 @@ export async function resolveSeasonPredictions(): Promise<{ resolved: number; fl
 
       await Promise.all(
         rows.map(async (row) => {
-          const outcome = await resolveOne(row, table, seasonComplete, getPlayerGoals)
+          const outcome = await resolveOne(row, table, seasonComplete, statsVerified, getPlayerGoals)
           if (outcome.kind === 'resolved') {
             const option = row.options.find((o) => o.sort_order === outcome.winningIndex)
             if (!option) {

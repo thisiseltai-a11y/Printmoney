@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { shortTeamName } from '@/lib/footballData'
 import type { PredictionRow, PredictionParticipation } from '@/lib/predictions'
 import { getDisplayStatus, shortenMatchOptions } from '@/lib/predictions'
+import { LIVE_PROGRESS_LABELS, LIVE_PROGRESS_STYLES, type LiveProgress } from '@/lib/liveProgress'
 import VoteButtons from './VoteButtons'
 import ParticipationStatus from './ParticipationStatus'
 import ShareButton from './ShareButton'
@@ -64,6 +65,7 @@ export default function PredictionCard({
   compact = false,
   matchContext,
   insight,
+  liveProgress,
 }: {
   prediction: PredictionRow
   participation: PredictionParticipation
@@ -75,6 +77,11 @@ export default function PredictionCard({
   compact?: boolean
   matchContext?: MatchContext
   insight?: { lines: InsightLine[]; sampleNote: string } | null
+  // Only meaningful while the match is actually live — see
+  // lib/liveProgress.ts. Provisional by definition: once the match ends,
+  // the real resolvedOptionId/StatusPill above takes over and this is no
+  // longer passed in.
+  liveProgress?: LiveProgress | null
 }) {
   const displayStatus = getDisplayStatus(prediction)
   const isOpen = displayStatus === 'open'
@@ -123,6 +130,16 @@ export default function PredictionCard({
           <p className="mt-2 text-xs text-muted">Locked — no more picks until it resolves.</p>
         )}
       </div>
+
+      {liveProgress && (
+        <div className="mt-2">
+          <div className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-sm px-2 py-1.5 text-xs ${LIVE_PROGRESS_STYLES[liveProgress.status]}`}>
+            <span className="font-semibold">{LIVE_PROGRESS_LABELS[liveProgress.status]}</span>
+            <span>{liveProgress.detail}</span>
+          </div>
+          <p className="mt-1 text-[10px] text-muted/70">Provisional — only the final result counts.</p>
+        </div>
+      )}
 
       {insight && <MatchInsight lines={insight.lines} sampleNote={insight.sampleNote} />}
 

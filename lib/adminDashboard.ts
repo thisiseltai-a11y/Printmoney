@@ -2,6 +2,7 @@
 // from lib/admin.ts (auth) and lib/predictionGeneration.ts (the engine
 // itself) — this file is purely "what does the dashboard show."
 import { getSupabase, dbConfigured } from './supabase'
+import { getCompetitionSyncStatus } from './footballDataSync'
 
 export interface AdminOverviewCounts {
   byStatus: Record<string, number>
@@ -231,21 +232,9 @@ export async function getSyncHealth(codes: readonly string[]): Promise<SyncHealt
 
   return Promise.all(
     codes.map(async (competitionCode) => {
-      const [{ count: total }, { count: processed }, { data: unverifiedCount }] = await Promise.all([
-        supabase.from('fd_sync_queue').select('id', { count: 'exact', head: true }).eq('competition_code', competitionCode),
-        supabase
-          .from('fd_sync_queue')
-          .select('id', { count: 'exact', head: true })
-          .eq('competition_code', competitionCode)
-          .eq('processed', true),
-        supabase.rpc('count_unverified_processed', { p_competition_code: competitionCode }),
-      ])
-      const t = total ?? 0
-      const p = processed ?? 0
-      const pending = t - p
-      const unverified = typeof unverifiedCount === 'number' ? unverifiedCount : 0
+      const { total, processed, pending, unverified } = await getCompetitionSyncStatus(competitionCode)
       const etaHours = matchesPerHour && matchesPerHour > 0 && pending > 0 ? pending / matchesPerHour : pending > 0 ? null : 0
-      return { competitionCode, total: t, processed: p, pending, unverified, matchesPerHour, etaHours, lastSuccessfulSyncAt }
+      return { competitionCode, total, processed, pending, unverified, matchesPerHour, etaHours, lastSuccessfulSyncAt }
     })
   )
 }

@@ -8,7 +8,7 @@ type TabKey = 'overview' | 'predictions' | 'stats' | 'chat'
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'overview', label: 'Match' },
   { key: 'predictions', label: 'Predictions' },
-  { key: 'stats', label: 'Stats' },
+  { key: 'stats', label: 'Insights' },
   { key: 'chat', label: 'Chat' },
 ]
 
