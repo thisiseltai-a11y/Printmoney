@@ -102,6 +102,73 @@ export async function getAdminPredictionOptions(predictionId: number): Promise<P
   return (data ?? []).map((r) => ({ id: r.id, label: r.label, sortOrder: r.sort_order }))
 }
 
+// Visibility into the football-data.org sync backlog (see
+// lib/footballDataSync.ts) — the daily cron can only process a few dozen
+// matches per run to respect the vendor's rate limit, so after a long gap
+// (or right after the pacing fix that made this safe) there can be a real,
+// multi-day backlog of finished matches still waiting to be processed into
+// fd_player_stats. This surfaces that honestly instead of leaving "why are
+// the goal totals low" as a guess.
+export interface SyncQueueStatus {
+  competitionCode: string
+  total: number
+  processed: number
+  pending: number
+}
+
+export async function getSyncQueueStatus(codes: readonly string[]): Promise<SyncQueueStatus[]> {
+  if (!dbConfigured()) return codes.map((c) => ({ competitionCode: c, total: 0, processed: 0, pending: 0 }))
+  const supabase = getSupabase()
+  return Promise.all(
+    codes.map(async (competitionCode) => {
+      const [{ count: total }, { count: processed }] = await Promise.all([
+        supabase.from('fd_sync_queue').select('id', { count: 'exact', head: true }).eq('competition_code', competitionCode),
+        supabase
+          .from('fd_sync_queue')
+          .select('id', { count: 'exact', head: true })
+          .eq('competition_code', competitionCode)
+          .eq('processed', true),
+      ])
+      const t = total ?? 0
+      const p = processed ?? 0
+      return { competitionCode, total: t, processed: p, pending: t - p }
+    })
+  )
+}
+
+export interface PlayerSyncRow {
+  playerId: number
+  playerName: string
+  teamName: string | null
+  competitionCode: string
+  appearances: number
+  goals: number
+  updatedAt: string | null
+}
+
+// Self-serve answer to "why does this player's goal count look low" — look
+// up the actual synced row(s) directly instead of guessing from outside.
+export async function searchPlayerSyncRows(query: string, season: number): Promise<PlayerSyncRow[]> {
+  if (!dbConfigured() || !query.trim()) return []
+  const supabase = getSupabase()
+  const { data } = await supabase
+    .from('fd_player_stats')
+    .select('player_id, player_name, team_name, competition_code, appearances, goals, updated_at')
+    .eq('season', season)
+    .ilike('player_name', `%${query.trim()}%`)
+    .order('goals', { ascending: false })
+    .limit(20)
+  return (data ?? []).map((r) => ({
+    playerId: r.player_id,
+    playerName: r.player_name,
+    teamName: r.team_name,
+    competitionCode: r.competition_code,
+    appearances: r.appearances,
+    goals: r.goals,
+    updatedAt: r.updated_at,
+  }))
+}
+
 export interface AuditLogRow {
   id: number
   adminUserId: string | null

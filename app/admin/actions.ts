@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { requireAdmin, logAdminAction } from '@/lib/admin'
 import { getSupabase, dbConfigured } from '@/lib/supabase'
 import { runGenerationCycle } from '@/lib/predictionGeneration'
+import { runSyncTick } from '@/lib/footballDataSync'
 
 const CATEGORY_OPTIONS = ['topic', 'player', 'season'] as const
 
@@ -174,4 +175,27 @@ export async function runGenerationNow() {
   revalidatePath('/admin')
   revalidatePath('/')
   redirect('/admin?ran=1')
+}
+
+// Same "trigger an out-of-schedule run" idea as runGenerationNow above, but
+// for the football-data.org stats sync (lib/footballDataSync.ts) — the
+// daily cron can only process a bounded number of matches per invocation to
+// respect the vendor's rate limit, so after a long gap there can be a real
+// multi-day backlog. This button is the fastest honest way to burn that
+// down faster than once-a-day, without needing a second cron slot.
+export async function runSyncNow() {
+  const admin = await requireAdmin()
+  if (!admin) redirect('/')
+  if (!dbConfigured()) redirect('/admin')
+
+  try {
+    await runSyncTick()
+    await logAdminAction(admin.id, 'manual_sync_run', 'sync_run')
+  } catch (err) {
+    console.error('runSyncNow failed:', err)
+    redirect(`/admin?error=${encodeURIComponent('Sync run failed — check the server logs.')}`)
+  }
+
+  revalidatePath('/admin')
+  redirect('/admin?synced=1')
 }
