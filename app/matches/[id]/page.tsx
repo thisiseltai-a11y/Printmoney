@@ -146,7 +146,9 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
     <>
       {hasEvents && (
         <section className="rounded-card border border-line bg-panel p-6">
-          <h2 className="text-sm font-semibold text-ink">Match events</h2>
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+            <span aria-hidden>⚽</span> Match events
+          </h2>
           <p className="mt-1 text-xs text-muted">
             {isLive ? 'Live goals, cards and substitutions.' : 'Goals, cards and substitutions.'} This data source
             doesn&apos;t provide possession or shot stats for any match.
@@ -215,13 +217,29 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      {match.competition && <p className="text-center text-sm text-muted">{match.competition.name}</p>}
-      <div className="mt-4 flex items-center justify-center gap-3 rounded-card border border-line bg-panel p-4 sm:gap-6 sm:p-8">
+      {match.competition && (
+        <p className="text-center">
+          <span className="inline-block rounded-full bg-raised px-3 py-1 text-xs font-medium uppercase tracking-wide text-muted">
+            {match.competition.name}
+          </span>
+        </p>
+      )}
+      <div
+        className={`mt-4 flex items-center justify-center gap-3 rounded-card border p-4 sm:gap-6 sm:p-8 ${
+          isLive
+            ? 'border-live/30 bg-gradient-to-b from-live/10 via-panel to-panel'
+            : 'border-line bg-gradient-to-b from-raised/50 to-panel'
+        }`}
+      >
         <TeamHeader team={match.homeTeam} position={homeStanding.standing?.row.position ?? null} />
 
         <div className="flex shrink-0 flex-col items-center">
           {hasScore ? (
-            <span className={`text-2xl font-bold ${isLive ? 'text-live' : 'text-ink'} sm:text-3xl`}>
+            <span
+              className={`text-3xl font-bold tracking-tight sm:text-4xl ${
+                isLive ? 'text-live drop-shadow-[0_0_14px_rgba(244,63,94,0.35)]' : 'text-ink'
+              }`}
+            >
               {match.score.fullTime.home} – {match.score.fullTime.away}
             </span>
           ) : (
@@ -229,11 +247,18 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
               {new Date(match.utcDate).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
             </span>
           )}
-          <span className="mt-1 text-xs font-semibold uppercase tracking-wide text-muted">
+          <span className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
             {isLive ? (
-              <span className="text-live">
-                Live{typeof match.minute === 'number' ? ` · ${match.minute}${match.injuryTime ? `+${match.injuryTime}` : ''}'` : ''}
-              </span>
+              <>
+                <span className="relative flex h-2 w-2" aria-hidden>
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-live opacity-75" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-live" />
+                </span>
+                <span className="text-live">
+                  Live
+                  {typeof match.minute === 'number' ? ` · ${match.minute}${match.injuryTime ? `+${match.injuryTime}` : ''}'` : ''}
+                </span>
+              </>
             ) : isFinished ? (
               'Full time'
             ) : (

@@ -2,11 +2,21 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import type { Match } from '@/lib/footballData'
 
+type EventTone = 'goal' | 'yellow' | 'red' | 'sub'
+
 interface TimelineRow {
   minute: number
   isHome: boolean
   icon: string
+  tone: EventTone
   label: ReactNode
+}
+
+const TONE_CHIP_CLASSES: Record<EventTone, string> = {
+  goal: 'bg-accent/15',
+  yellow: 'bg-achievement/20',
+  red: 'bg-critical/15',
+  sub: 'bg-raised',
 }
 
 function PlayerLink({ id, name }: { id?: number; name?: string }) {
@@ -55,6 +65,7 @@ export default function MatchTimeline({ match }: { match: Match }) {
       minute: sortedMinutes[0].minute,
       isHome: scorer.isHome,
       icon: '⚽',
+      tone: 'goal',
       label: (
         <span>
           <PlayerLink id={scorer.scorerId} name={scorer.name} />{' '}
@@ -70,6 +81,7 @@ export default function MatchTimeline({ match }: { match: Match }) {
       minute: b.minute,
       isHome: b.team?.id === match.homeTeam.id,
       icon: b.card === 'RED_CARD' ? '🟥' : b.card === 'YELLOW_RED_CARD' ? '🟨🟥' : '🟨',
+      tone: b.card === 'RED_CARD' || b.card === 'YELLOW_RED_CARD' ? 'red' : 'yellow',
       label: (
         <span>
           <PlayerLink id={b.player?.id} name={b.player?.name} /> {b.minute}&apos;
@@ -84,6 +96,7 @@ export default function MatchTimeline({ match }: { match: Match }) {
       minute: s.minute,
       isHome: s.team?.id === match.homeTeam.id,
       icon: '🔄',
+      tone: 'sub',
       label: (
         <span>
           <PlayerLink id={s.playerIn?.id} name={s.playerIn?.name} /> on,{' '}
@@ -100,11 +113,14 @@ export default function MatchTimeline({ match }: { match: Match }) {
   }
 
   return (
-    <ul className="space-y-2.5">
+    <ul className="divide-y divide-line/60">
       {rows.map((r, i) => (
-        <li key={i} className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-xs sm:text-sm">
+        <li key={i} className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-2.5 text-xs sm:text-sm">
           <span className="min-w-0 text-left leading-snug text-ink">{r.isHome ? r.label : null}</span>
-          <span className="shrink-0 text-center" aria-hidden>
+          <span
+            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs ${TONE_CHIP_CLASSES[r.tone]}`}
+            aria-hidden
+          >
             {r.icon}
           </span>
           <span className="min-w-0 text-left leading-snug text-ink">{!r.isHome ? r.label : null}</span>
