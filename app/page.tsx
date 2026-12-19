@@ -33,6 +33,7 @@ import LeagueSelect from '@/components/football/LeagueSelect'
 import FeaturedInsights from '@/components/football/FeaturedInsights'
 import TopScorers from '@/components/football/TopScorers'
 import MatchRow from '@/components/football/MatchRow'
+import LiveMatchesRail from '@/components/football/LiveMatchesRail'
 import PredictionCard from '@/components/predictions/PredictionCard'
 import TrendingHero from '@/components/predictions/TrendingHero'
 import DebateCard from '@/components/predictions/DebateCard'
@@ -360,9 +361,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: { l
                 </Link>
               </div>
               <div className="divide-y divide-line">
-                {live.rows.slice(0, 2).map((m) => (
-                  <MatchRow key={m.id} match={m} compact />
-                ))}
+                <LiveMatchesRail initialRows={live.rows} limit={2} compact />
               </div>
             </>
           )}

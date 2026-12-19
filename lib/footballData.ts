@@ -196,7 +196,11 @@ export async function getMatches(
   status?: 'SCHEDULED' | 'LIVE' | 'FINISHED'
 ): Promise<{ rows: Match[]; error: string | null }> {
   const qs = status ? `?status=${status}` : ''
-  const revalidate = status === 'LIVE' ? 60 : 5 * 60
+  // Matches getMatch()'s 20s window — the Live Now rail and a single match's
+  // own detail page must never show two different stale snapshots of the
+  // same live game. (See LiveMatchesRail/LiveMatchView, which poll on top
+  // of this so a page sitting open keeps refreshing, not just on reload.)
+  const revalidate = status === 'LIVE' ? 20 : 5 * 60
   const { data, error } = await fdFetch<{ matches: Match[] }>(`/competitions/${code}/matches${qs}`, revalidate)
   return { rows: data?.matches ?? [], error }
 }

@@ -2,12 +2,12 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Radio } from 'lucide-react'
 import { getLiveMatches } from '@/lib/footballData'
-import MatchRow from '@/components/football/MatchRow'
+import LiveMatchesRail from '@/components/football/LiveMatchesRail'
 import FetchError from '@/components/football/FetchError'
 import { SITE_NAME } from '@/config/site'
 
 export const metadata: Metadata = { title: `Live matches: ${SITE_NAME}` }
-export const revalidate = 60
+export const revalidate = 20
 
 export default async function LivePage() {
   const { rows, error } = await getLiveMatches()
@@ -33,9 +33,7 @@ export default async function LivePage() {
         )}
         {rows.length > 0 && (
           <div className="divide-y divide-line rounded-card border border-line bg-panel px-4 py-1">
-            {rows.map((m) => (
-              <MatchRow key={m.id} match={m} />
-            ))}
+            <LiveMatchesRail initialRows={rows} />
           </div>
         )}
       </div>
