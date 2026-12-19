@@ -2,17 +2,17 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { shortTeamName } from '@/lib/footballData'
 import type { PredictionRow, PredictionParticipation } from '@/lib/predictions'
-import { getDisplayStatus } from '@/lib/predictions'
+import { getDisplayStatus, shortenMatchOptions } from '@/lib/predictions'
 import VoteButtons from './VoteButtons'
 import ParticipationStatus from './ParticipationStatus'
 import ShareButton from './ShareButton'
 
-function buildBarOptions(prediction: PredictionRow, participation: PredictionParticipation) {
+function buildBarOptions(options: PredictionRow['options'], participation: PredictionParticipation, resolvedOptionId: number | null) {
   const total = participation.totalVotes
-  return prediction.options.map((opt) => {
+  return options.map((opt) => {
     const votes = participation.tallies.find((t) => t.optionId === opt.id)?.votes ?? 0
     const pct = total > 0 ? Math.round((votes / total) * 100) : 0
-    return { label: opt.label, pct, isWinner: prediction.resolvedOptionId === opt.id }
+    return { label: opt.label, pct, isWinner: resolvedOptionId === opt.id }
   })
 }
 
@@ -76,6 +76,12 @@ export default function PredictionCard({
   const displayStatus = getDisplayStatus(prediction)
   const isOpen = displayStatus === 'open'
   const shareUrl = href ?? `/predictions/${prediction.id}`
+  // Older match-winner rows still have the full team name baked into their
+  // option labels (set at creation time) — shorten for display only here,
+  // never touching the stored row, so this applies to past and future rows.
+  const displayOptions = matchContext
+    ? shortenMatchOptions(prediction.options, matchContext.homeTeam, matchContext.awayTeam)
+    : prediction.options
 
   const titleEl = href ? (
     <Link href={href} className="text-sm font-semibold text-ink hover:text-accent">
@@ -95,13 +101,16 @@ export default function PredictionCard({
       </div>
 
       <div className="mt-2">
-        <ParticipationStatus totalVotes={participation.totalVotes} options={buildBarOptions(prediction, participation)} />
+        <ParticipationStatus
+          totalVotes={participation.totalVotes}
+          options={buildBarOptions(displayOptions, participation, prediction.resolvedOptionId)}
+        />
       </div>
 
       <div className="mt-2">
         <VoteButtons
           predictionId={prediction.id}
-          options={prediction.options}
+          options={displayOptions}
           isOpen={isOpen}
           isAuthenticated={isAuthenticated}
           userVoteOptionId={userVoteOptionId}

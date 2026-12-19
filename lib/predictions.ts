@@ -15,7 +15,7 @@
 // pattern lib/footballDataSync.ts already uses for stat aggregation.
 
 import { getSupabase, dbConfigured } from './supabase'
-import type { Match } from './footballData'
+import { shortTeamName, type Match } from './footballData'
 
 export type PredictionCategory = 'match' | 'player' | 'season' | 'topic'
 export type ResolutionMode = 'automatic' | 'manual'
@@ -26,6 +26,23 @@ export interface PredictionOption {
   id: number
   label: string
   sortOrder: number
+}
+
+// Match-winner options are stored as the real team name (so the option text
+// is self-explanatory in resolution_criteria / exports), but that's too long
+// for a compact vote button. This is a pure display transform — it never
+// touches stored data, and only swaps a label that's an exact match for one
+// of the two teams' full names, so "Draw"/"Yes"/"No" pass through untouched.
+export function shortenMatchOptions<T extends { label: string }>(
+  options: T[],
+  homeTeam: { name: string; shortName?: string | null },
+  awayTeam: { name: string; shortName?: string | null }
+): T[] {
+  return options.map((opt) => {
+    if (opt.label === homeTeam.name) return { ...opt, label: shortTeamName(homeTeam) }
+    if (opt.label === awayTeam.name) return { ...opt, label: shortTeamName(awayTeam) }
+    return opt
+  })
 }
 
 export interface PredictionRow {
@@ -210,7 +227,9 @@ export async function ensurePredictionsForMatch(match: Match, competitionCode: s
     missing.map(async (template) => {
       const home = match.homeTeam.name
       const away = match.awayTeam.name
-      const options = template.options(home, away)
+      // Titles/criteria keep full team names for clarity; option labels use
+      // the short display name so vote buttons never truncate mid-word.
+      const options = template.options(shortTeamName(match.homeTeam), shortTeamName(match.awayTeam))
 
       const { data: inserted, error } = await supabase
         .from('predictions')

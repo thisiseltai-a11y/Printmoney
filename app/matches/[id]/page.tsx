@@ -10,6 +10,7 @@ import {
   getPredictionsForMatch,
   getPredictionParticipation,
   getUserVote,
+  shortenMatchOptions,
 } from '@/lib/predictions'
 import { ensureDiscussionRoom, getRoomMessages } from '@/lib/chat'
 import { getCurrentUser } from '@/lib/supabase/server'
@@ -160,7 +161,7 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
         predictionData.map(({ prediction, participation, userVoteOptionId }) => (
           <div key={prediction.id} className="rounded-card border border-line bg-panel p-4">
             <PredictionCard
-              prediction={prediction}
+              prediction={{ ...prediction, options: shortenMatchOptions(prediction.options, match.homeTeam, match.awayTeam) }}
               participation={participation}
               userVoteOptionId={userVoteOptionId}
               isAuthenticated={!!user}

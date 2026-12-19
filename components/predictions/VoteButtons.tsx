@@ -70,7 +70,7 @@ export default function VoteButtons({
               key={opt.id}
               type="button"
               onClick={() => pick(opt.id)}
-              className={`truncate rounded-sm border px-3 py-2 text-sm font-semibold transition ${
+              className={`truncate rounded-sm border px-1.5 py-2 text-xs font-semibold transition sm:px-3 sm:text-sm ${
                 selected
                   ? 'border-accent bg-accent text-bg'
                   : 'border-line bg-raised text-ink hover:border-accent/50'

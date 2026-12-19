@@ -2,17 +2,17 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { MessagesSquare } from 'lucide-react'
 import { shortTeamName, type Match, type MatchTeam } from '@/lib/footballData'
-import { getDisplayStatus, type PredictionRow, type PredictionParticipation } from '@/lib/predictions'
+import { getDisplayStatus, shortenMatchOptions, type PredictionRow, type PredictionParticipation } from '@/lib/predictions'
 import ParticipationStatus from './ParticipationStatus'
 import ShareButton from './ShareButton'
 import VoteButtons from './VoteButtons'
 
-function buildBarOptions(prediction: PredictionRow, participation: PredictionParticipation) {
+function buildBarOptions(options: PredictionRow['options'], participation: PredictionParticipation, resolvedOptionId: number | null) {
   const total = participation.totalVotes
-  return prediction.options.map((opt) => {
+  return options.map((opt) => {
     const votes = participation.tallies.find((t) => t.optionId === opt.id)?.votes ?? 0
     const pct = total > 0 ? Math.round((votes / total) * 100) : 0
-    return { label: opt.label, pct, isWinner: prediction.resolvedOptionId === opt.id }
+    return { label: opt.label, pct, isWinner: resolvedOptionId === opt.id }
   })
 }
 
@@ -58,6 +58,7 @@ export default function TrendingHero({
   const displayStatus = getDisplayStatus(prediction)
   const isOpen = displayStatus === 'open'
   const href = `/matches/${match.id}`
+  const displayOptions = shortenMatchOptions(prediction.options, match.homeTeam, match.awayTeam)
 
   return (
     <section className="overflow-hidden rounded-card border border-line bg-panel">
@@ -90,13 +91,16 @@ export default function TrendingHero({
         </p>
 
         <div className="mt-2 sm:mt-4">
-          <ParticipationStatus totalVotes={participation.totalVotes} options={buildBarOptions(prediction, participation)} />
+          <ParticipationStatus
+            totalVotes={participation.totalVotes}
+            options={buildBarOptions(displayOptions, participation, prediction.resolvedOptionId)}
+          />
         </div>
 
         <div className="mt-2 sm:mt-4">
           <VoteButtons
             predictionId={prediction.id}
-            options={prediction.options}
+            options={displayOptions}
             isOpen={isOpen}
             isAuthenticated={isAuthenticated}
             userVoteOptionId={userVoteOptionId}
