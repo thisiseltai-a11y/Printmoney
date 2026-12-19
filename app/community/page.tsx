@@ -42,13 +42,23 @@ export default async function CommunityPage() {
 
       <div className="mt-6">
         {active.length === 0 ? (
-          <p className="rounded-card border border-line bg-panel px-4 py-10 text-center text-sm text-muted">
-            Start the conversation. Football is better when fans disagree. Open any{' '}
-            <Link href="/upcoming" className="text-accent hover:underline">
-              match
-            </Link>{' '}
-            to get one going.
-          </p>
+          <div className="rounded-card border border-line bg-panel px-4 py-10 text-center">
+            <p className="text-sm text-muted">Start the conversation. Football is better when fans disagree.</p>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+              <Link
+                href="/"
+                className="rounded-sm bg-accent px-4 py-2.5 text-sm font-semibold text-bg transition hover:opacity-90"
+              >
+                Browse predictions →
+              </Link>
+              <Link
+                href="/upcoming"
+                className="rounded-sm border border-line px-4 py-2.5 text-sm font-semibold text-ink transition hover:border-accent/50"
+              >
+                See upcoming matches →
+              </Link>
+            </div>
+          </div>
         ) : (
           <div className="divide-y divide-line rounded-card border border-line bg-panel px-4 py-1">
             {active.map((room) => (

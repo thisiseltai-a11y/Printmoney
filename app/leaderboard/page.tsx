@@ -22,9 +22,17 @@ export default async function LeaderboardPage() {
 
       <div className="mt-6">
         {rows.length === 0 ? (
-          <p className="rounded-card border border-line bg-panel px-4 py-10 text-center text-sm text-muted">
-            Become a founding predictor. Build your record and earn your place — it takes {LEADERBOARD_MIN_RESOLVED} resolved predictions to qualify.
-          </p>
+          <div className="rounded-card border border-line bg-panel px-4 py-10 text-center">
+            <p className="text-sm text-muted">
+              Become a founding predictor. Build your record and earn your place — it takes {LEADERBOARD_MIN_RESOLVED} resolved predictions to qualify.
+            </p>
+            <Link
+              href="/"
+              className="mt-4 inline-block rounded-sm bg-accent px-4 py-2.5 text-sm font-semibold text-bg transition hover:opacity-90"
+            >
+              Make your first prediction →
+            </Link>
+          </div>
         ) : (
           <div className="divide-y divide-line rounded-card border border-line bg-panel px-4 py-1">
             {rows.map((row, i) => (
