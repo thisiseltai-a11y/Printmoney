@@ -1,11 +1,13 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import { shortTeamName } from '@/lib/footballData'
 import type { FormMatch, SeasonOverview, VenueSplit } from '@/lib/teamAnalytics'
 import FormStrip from './FormStrip'
 
 export interface HeadToHeadTeam {
   id: number
   name: string
+  shortName?: string | null
   crest: string | null
   recent: FormMatch[]
   overview: SeasonOverview
@@ -16,13 +18,13 @@ export interface HeadToHeadTeam {
 function TeamColumn({ team }: { team: HeadToHeadTeam }) {
   return (
     <div>
-      <Link href={`/teams/${team.id}`} className="flex items-center gap-2 hover:text-accent">
+      <Link href={`/teams/${team.id}`} className="flex min-w-0 items-center gap-2 hover:text-accent">
         {team.crest ? (
-          <Image src={team.crest} alt="" width={24} height={24} className="h-6 w-6 object-contain" unoptimized />
+          <Image src={team.crest} alt="" width={24} height={24} className="h-6 w-6 shrink-0 object-contain" unoptimized />
         ) : (
-          <div className="h-6 w-6 rounded-full bg-raised" />
+          <div className="h-6 w-6 shrink-0 rounded-full bg-raised" />
         )}
-        <span className="font-medium text-ink">{team.name}</span>
+        <span className="truncate font-medium text-ink">{shortTeamName(team)}</span>
       </Link>
 
       <div className="mt-3">

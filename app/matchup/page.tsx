@@ -24,7 +24,7 @@ export default async function MatchupPage({ searchParams }: { searchParams: { ho
   }
 
   const results = await Promise.all(SUPPORTED_COMPETITIONS.map((c) => getStandings(c.code)))
-  const byTeamId = new Map<number, { id: number; name: string; crest: string | null }>()
+  const byTeamId = new Map<number, { id: number; name: string; shortName?: string | null; crest: string | null }>()
   for (const { rows } of results) {
     for (const row of rows) {
       if (!byTeamId.has(row.team.id)) byTeamId.set(row.team.id, row.team)
@@ -56,6 +56,7 @@ export default async function MatchupPage({ searchParams }: { searchParams: { ho
       home: {
         id: homeId,
         name: homeTeam.name,
+        shortName: homeTeam.shortName ?? null,
         crest: homeTeam.crest,
         recent: recentForm(homeSeason.rows, homeId, 5),
         overview: computeSeasonOverview(homeSeason.rows, homeId),
@@ -65,6 +66,7 @@ export default async function MatchupPage({ searchParams }: { searchParams: { ho
       away: {
         id: awayId,
         name: awayTeam.name,
+        shortName: awayTeam.shortName ?? null,
         crest: awayTeam.crest,
         recent: recentForm(awaySeason.rows, awayId, 5),
         overview: computeSeasonOverview(awaySeason.rows, awayId),

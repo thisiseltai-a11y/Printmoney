@@ -98,6 +98,7 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
       home: {
         id: match.homeTeam.id,
         name: match.homeTeam.name,
+        shortName: match.homeTeam.shortName ?? null,
         crest: match.homeTeam.crest,
         recent: recentForm(homeSeason.rows, match.homeTeam.id, 5),
         overview: computeSeasonOverview(homeSeason.rows, match.homeTeam.id),
@@ -107,6 +108,7 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
       away: {
         id: match.awayTeam.id,
         name: match.awayTeam.name,
+        shortName: match.awayTeam.shortName ?? null,
         crest: match.awayTeam.crest,
         recent: recentForm(awaySeason.rows, match.awayTeam.id, 5),
         overview: computeSeasonOverview(awaySeason.rows, match.awayTeam.id),
