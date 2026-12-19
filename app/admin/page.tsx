@@ -1,12 +1,21 @@
-import { getAdminOverviewCounts, getRecentGenerationRuns, getSyncQueueStatus, searchPlayerSyncRows } from '@/lib/adminDashboard'
+import {
+  getAdminOverviewCounts,
+  getRecentGenerationRuns,
+  getRecentSyncRuns,
+  getRunningSyncRun,
+  getSyncHealth,
+  searchPlayerSyncRows,
+} from '@/lib/adminDashboard'
 import { SYNC_COMPETITIONS, currentSeason } from '@/lib/footballDataSync'
-import { runGenerationNow, runSyncNow } from './actions'
+import { runGenerationNow, runSyncNow, requeueForReconciliation } from './actions'
 
 export const dynamic = 'force-dynamic'
 // Matches the cron route's own limit — runSyncNow (triggered from this
 // page) paces its football-data.org calls the same way runSyncTick always
 // has, and needs the same headroom to let a real batch of calls finish.
-export const maxDuration = 60
+// Requires Fluid Compute — see the comment above TICK_DEADLINE_MS in
+// lib/footballDataSync.ts.
+export const maxDuration = 280
 
 export default async function AdminOverviewPage({
   searchParams,
@@ -14,10 +23,12 @@ export default async function AdminOverviewPage({
   searchParams: { ran?: string; synced?: string; error?: string; q?: string }
 }) {
   const season = currentSeason()
-  const [counts, runs, syncStatus, playerResults] = await Promise.all([
+  const [counts, runs, syncHealth, syncRuns, runningSync, playerResults] = await Promise.all([
     getAdminOverviewCounts(),
     getRecentGenerationRuns(10),
-    getSyncQueueStatus(SYNC_COMPETITIONS),
+    getSyncHealth(SYNC_COMPETITIONS),
+    getRecentSyncRuns(10),
+    getRunningSyncRun(),
     searchPlayerSyncRows(searchParams.q ?? '', season),
   ])
 
@@ -60,27 +71,71 @@ export default async function AdminOverviewPage({
             <h2 className="font-grotesk text-base font-semibold text-ink">Stats sync (football-data.org)</h2>
             <p className="text-xs text-muted/70">
               Goals/appearances/cards are built by processing finished matches one at a time, paced to respect the
-              vendor&apos;s rate limit — a long-standing gap (or a fresh deploy) can leave a real multi-day backlog
-              below. &ldquo;Pending&rdquo; is how many finished matches still haven&apos;t been read into player
-              stats yet.
+              vendor&apos;s rate limit. &ldquo;Pending&rdquo; is how many finished matches still haven&apos;t been
+              read into player stats yet; &ldquo;unverified&rdquo; is how many were processed before the idempotency
+              fix and haven&apos;t been reconciled under it.
             </p>
           </div>
           <form action={runSyncNow}>
-            <button type="submit" className="rounded-sm border border-line px-3 py-1.5 text-xs font-medium text-ink hover:border-accent/50">
-              Run sync now
+            <button
+              type="submit"
+              disabled={!!runningSync}
+              className="rounded-sm border border-line px-3 py-1.5 text-xs font-medium text-ink hover:border-accent/50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {runningSync ? 'Sync running…' : 'Run sync now'}
             </button>
           </form>
         </div>
+        {runningSync && (
+          <p className="mb-3 rounded-sm border border-accent/30 bg-accent/10 px-3 py-2 text-xs text-ink">
+            A {runningSync.trigger} sync has been running since {new Date(runningSync.startedAt).toLocaleTimeString()} —
+            the button above is disabled so a second run can&apos;t start concurrently. Refresh to check progress.
+          </p>
+        )}
         <div className="divide-y divide-line text-sm">
-          {syncStatus.map((s) => (
-            <div key={s.competitionCode} className="flex items-center gap-4 py-2">
-              <span className="w-16 shrink-0 font-semibold text-ink">{s.competitionCode}</span>
-              <span className="text-muted">{s.total} matches queued</span>
-              <span className="text-good">{s.processed} processed</span>
-              <span className={s.pending > 0 ? 'text-achievement' : 'text-muted'}>{s.pending} pending</span>
-            </div>
-          ))}
+          {syncHealth.map((s) => {
+            const fullySynced = s.pending === 0
+            return (
+              <div key={s.competitionCode} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
+                <span className="w-16 shrink-0 font-semibold text-ink">{s.competitionCode}</span>
+                <span className="text-muted">{s.total} matches queued</span>
+                <span className="text-good">{s.processed} processed</span>
+                <span className={s.pending > 0 ? 'text-achievement' : 'text-muted'}>{s.pending} pending</span>
+                {s.unverified > 0 && (
+                  <span className="text-achievement" title="Processed before the idempotency ledger existed — not yet reconciled">
+                    {s.unverified} unverified
+                  </span>
+                )}
+                <span className={fullySynced && s.unverified === 0 ? 'text-good' : 'text-muted'}>
+                  {fullySynced && s.unverified === 0
+                    ? 'fully synced & verified'
+                    : fullySynced
+                      ? 'backlog clear — reconcile recommended'
+                      : 'catching up'}
+                </span>
+                {s.matchesPerHour !== null && <span className="text-xs text-muted/70">{s.matchesPerHour.toFixed(0)}/hr</span>}
+                {s.etaHours !== null && s.etaHours > 0 && (
+                  <span className="text-xs text-muted/70">
+                    ETA {s.etaHours < 1 ? `${Math.ceil(s.etaHours * 60)}m` : `${s.etaHours.toFixed(1)}h`}
+                  </span>
+                )}
+                {s.unverified > 0 && (
+                  <form action={requeueForReconciliation} className="ml-auto">
+                    <input type="hidden" name="competitionCode" value={s.competitionCode} />
+                    <button type="submit" className="rounded-sm border border-line px-2 py-1 text-xs text-ink hover:border-accent/50">
+                      Reconcile
+                    </button>
+                  </form>
+                )}
+              </div>
+            )
+          })}
         </div>
+        <p className="mt-2 text-xs text-muted/70">
+          {syncHealth[0]?.lastSuccessfulSyncAt
+            ? `Last successful sync: ${new Date(syncHealth[0].lastSuccessfulSyncAt).toLocaleString()}`
+            : 'No completed sync run recorded yet.'}
+        </p>
 
         <form className="mt-4 flex items-center gap-2" action="/admin">
           <input
@@ -112,6 +167,37 @@ export default async function AdminOverviewPage({
                 </div>
               ))
             )}
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-card border border-line bg-panel p-5">
+        <h2 className="font-grotesk text-base font-semibold text-ink">Recent sync runs</h2>
+        <p className="text-xs text-muted/70">Cron and manual invocations, including any that failed or were skipped due to an overlap.</p>
+        {syncRuns.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted">No sync runs recorded yet.</p>
+        ) : (
+          <div className="mt-3 divide-y divide-line text-sm">
+            {syncRuns.map((r) => (
+              <div key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
+                <span className="w-40 shrink-0 text-xs text-muted">{new Date(r.startedAt).toLocaleString()}</span>
+                <span className="w-14 shrink-0 text-xs text-muted">{r.trigger}</span>
+                {r.fullSquad && <span className="text-xs text-muted/70">full squad</span>}
+                <span
+                  className={
+                    r.status === 'completed' ? 'text-good' : r.status === 'failed' ? 'text-red-400' : 'text-achievement'
+                  }
+                >
+                  {r.status}
+                </span>
+                <span className="text-ink">{r.matchesProcessed} matches</span>
+                {r.errors.length > 0 && (
+                  <span className="text-red-400" title={r.errors.slice(0, 5).join('; ')}>
+                    {r.errors.length} error{r.errors.length === 1 ? '' : 's'}
+                  </span>
+                )}
+              </div>
+            ))}
           </div>
         )}
       </section>

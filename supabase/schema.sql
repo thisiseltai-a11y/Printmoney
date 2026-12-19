@@ -531,3 +531,214 @@ create table if not exists admin_audit_log (
 );
 create index if not exists admin_audit_log_created_idx on admin_audit_log (created_at desc);
 alter table admin_audit_log enable row level security;
+
+-- ---------------------------------------------------------------------
+-- Sync pipeline integrity (idempotent match processing, run locking,
+-- queue claiming). Additive only — nothing above this line is touched,
+-- and fd_player_stats's existing columns/reads are untouched too; every
+-- existing page that reads fd_player_stats keeps working unmodified.
+-- ---------------------------------------------------------------------
+
+-- Per-match, per-player, per-stat ledger of exactly what each finished
+-- match has contributed to fd_player_stats. This is what makes
+-- processing idempotent: lib/footballDataSync.ts's apply_match_stats()
+-- below always upserts a match's row here (never blindly adds to it), so
+-- reprocessing the same match twice nets a zero delta against
+-- fd_player_stats instead of double-counting, and reprocessing a match
+-- whose upstream data changed (a correction) applies only the difference.
+-- One row per (match, player, stat type) — amount is the match's total
+-- contribution to that stat (e.g. 2 if a player scored twice), not one
+-- row per individual event.
+create table if not exists fd_match_stat_events (
+  match_id integer not null,
+  player_id integer not null,
+  stat_type text not null check (stat_type in ('appearance', 'goal', 'yellow_card', 'red_card')),
+  amount integer not null default 0,
+  updated_at timestamptz not null default now(),
+  primary key (match_id, player_id, stat_type)
+);
+create index if not exists fd_match_stat_events_match_idx on fd_match_stat_events (match_id);
+alter table fd_match_stat_events enable row level security;
+
+-- One row per sync-tick invocation (cron or the admin "Run sync now"
+-- button). The partial unique index below allows at most one row with
+-- status = 'running' to exist at any time across the whole table — that's
+-- the mutual-exclusion lock between the cron and a manual trigger (or two
+-- overlapping cron entries): acquiring the lock is just "try to insert a
+-- running row," and a concurrent attempt fails with a unique-violation
+-- instead of actually running. lib/footballDataSync.ts reaps rows stuck
+-- in 'running' past a timeout before attempting to acquire, so a crashed
+-- or killed invocation can't permanently wedge the lock.
+create table if not exists sync_runs (
+  id bigint generated always as identity primary key,
+  trigger text not null check (trigger in ('cron', 'manual')),
+  full_squad boolean not null default false,
+  status text not null default 'running' check (status in ('running', 'completed', 'failed')),
+  started_at timestamptz not null default now(),
+  finished_at timestamptz,
+  matches_processed integer not null default 0,
+  errors jsonb not null default '[]'::jsonb,
+  summary jsonb
+);
+create unique index if not exists sync_runs_single_running_idx on sync_runs ((1)) where status = 'running';
+create index if not exists sync_runs_started_idx on sync_runs (started_at desc);
+alter table sync_runs enable row level security;
+
+-- Per-row claim lease on fd_sync_queue, so two overlapping invocations
+-- (shouldn't happen given sync_runs's lock above, but this is belt and
+-- suspenders — see claim_sync_queue_batch below) can't both grab and
+-- double-process the same match. A claim with no accompanying
+-- processed = true after claimed_minutes_stale minutes is assumed
+-- abandoned (the process that claimed it died or hit the function
+-- timeout) and becomes claimable again.
+alter table fd_sync_queue add column if not exists claimed_at timestamptz;
+alter table fd_sync_queue add column if not exists claimed_by text;
+create index if not exists fd_sync_queue_claim_idx on fd_sync_queue (competition_code, processed, claimed_at) where not processed;
+
+-- Atomically claims up to p_limit pending rows for one competition,
+-- skipping any row currently claimed by another still-live invocation
+-- (claimed_at within p_stale_minutes) but reclaiming anything older (an
+-- abandoned claim). `for update skip locked` inside the subquery is the
+-- standard Postgres "claim a work queue" idiom: concurrent callers never
+-- block on each other and never receive the same row.
+create or replace function claim_sync_queue_batch(
+  p_competition_code text,
+  p_limit integer,
+  p_claim_id text,
+  p_stale_minutes integer default 5
+) returns setof fd_sync_queue as $$
+  update fd_sync_queue
+  set claimed_at = now(), claimed_by = p_claim_id
+  where id in (
+    select id from fd_sync_queue
+    where competition_code = p_competition_code
+      and processed = false
+      and (claimed_at is null or claimed_at < now() - (p_stale_minutes || ' minutes')::interval)
+    order by featured desc, id asc
+    limit p_limit
+    for update skip locked
+  )
+  returning *;
+$$ language sql volatile;
+
+-- Applies one match's computed per-player stat deltas. Everything here —
+-- the ledger upsert, the fd_player_stats delta, and marking the queue row
+-- processed — happens inside this function's single implicit transaction,
+-- so a process dying mid-call rolls back the whole thing: either every
+-- part of this match's contribution lands together, or none of it does.
+-- That's what makes an interrupted job safe to just retry (the queue row
+-- is still unprocessed, nothing was partially applied).
+--
+-- p_events is a JSON array of {player_id, player_name, stat_type, amount}
+-- — one entry per (player, stat type) this match credits, already
+-- aggregated (so a brace with 2 goals is one goal-event with amount 2).
+-- Idempotency: re-running with the identical p_events for a match_id
+-- already in the ledger computes delta = 0 for every entry (a true
+-- no-op). Running with *different* p_events (a correction — e.g. a card
+-- overturned upstream) applies only the difference from what's already
+-- credited, and any (player, stat) this match used to credit but no
+-- longer does gets its stale credit removed too.
+create or replace function apply_match_stats(
+  p_match_id integer,
+  p_queue_id bigint,
+  p_competition_code text,
+  p_season integer,
+  p_events jsonb
+) returns void as $$
+declare
+  ev jsonb;
+  v_stale record;
+  v_player_id integer;
+  v_player_name text;
+  v_stat_type text;
+  v_new_amount integer;
+  v_old_amount integer;
+  v_delta integer;
+begin
+  for ev in select * from jsonb_array_elements(p_events)
+  loop
+    v_player_id := (ev->>'player_id')::integer;
+    v_player_name := ev->>'player_name';
+    v_stat_type := ev->>'stat_type';
+    v_new_amount := (ev->>'amount')::integer;
+
+    select amount into v_old_amount
+    from fd_match_stat_events
+    where match_id = p_match_id and player_id = v_player_id and stat_type = v_stat_type;
+
+    v_delta := v_new_amount - coalesce(v_old_amount, 0);
+
+    insert into fd_match_stat_events (match_id, player_id, stat_type, amount, updated_at)
+    values (p_match_id, v_player_id, v_stat_type, v_new_amount, now())
+    on conflict (match_id, player_id, stat_type)
+    do update set amount = excluded.amount, updated_at = now();
+
+    if v_delta <> 0 then
+      insert into fd_player_stats (competition_code, season, player_id, player_name, appearances, goals, yellow_cards, red_cards, updated_at)
+      values (
+        p_competition_code, p_season, v_player_id, coalesce(v_player_name, 'Unknown'),
+        case when v_stat_type = 'appearance' then greatest(v_delta, 0) else 0 end,
+        case when v_stat_type = 'goal' then greatest(v_delta, 0) else 0 end,
+        case when v_stat_type = 'yellow_card' then greatest(v_delta, 0) else 0 end,
+        case when v_stat_type = 'red_card' then greatest(v_delta, 0) else 0 end,
+        now()
+      )
+      on conflict (competition_code, season, player_id) do update set
+        appearances = greatest(fd_player_stats.appearances + case when v_stat_type = 'appearance' then v_delta else 0 end, 0),
+        goals = greatest(fd_player_stats.goals + case when v_stat_type = 'goal' then v_delta else 0 end, 0),
+        yellow_cards = greatest(fd_player_stats.yellow_cards + case when v_stat_type = 'yellow_card' then v_delta else 0 end, 0),
+        red_cards = greatest(fd_player_stats.red_cards + case when v_stat_type = 'red_card' then v_delta else 0 end, 0),
+        player_name = coalesce(v_player_name, fd_player_stats.player_name),
+        updated_at = now();
+    end if;
+  end loop;
+
+  -- Anything this match's ledger still shows as credited but that this
+  -- run's fresh computation no longer includes gets zeroed out and the
+  -- stale credit removed from fd_player_stats (the "correction" path).
+  for v_stale in
+    select s.player_id, s.stat_type, s.amount
+    from fd_match_stat_events s
+    where s.match_id = p_match_id
+      and s.amount <> 0
+      and not exists (
+        select 1 from jsonb_array_elements(p_events) e
+        where (e ->> 'player_id')::integer = s.player_id
+          and e ->> 'stat_type' = s.stat_type
+      )
+  loop
+    v_delta := -v_stale.amount;
+
+    update fd_match_stat_events set amount = 0, updated_at = now()
+    where match_id = p_match_id and player_id = v_stale.player_id and stat_type = v_stale.stat_type;
+
+    update fd_player_stats set
+      appearances = greatest(appearances + case when v_stale.stat_type = 'appearance' then v_delta else 0 end, 0),
+      goals = greatest(goals + case when v_stale.stat_type = 'goal' then v_delta else 0 end, 0),
+      yellow_cards = greatest(yellow_cards + case when v_stale.stat_type = 'yellow_card' then v_delta else 0 end, 0),
+      red_cards = greatest(red_cards + case when v_stale.stat_type = 'red_card' then v_delta else 0 end, 0),
+      updated_at = now()
+    where competition_code = p_competition_code and season = p_season and player_id = v_stale.player_id;
+  end loop;
+
+  update fd_sync_queue set processed = true, processed_at = now(), claimed_at = null, claimed_by = null
+  where id = p_queue_id;
+end;
+$$ language plpgsql volatile;
+
+-- Read-only helper for the admin dashboard's integrity audit: counts
+-- matches marked processed = true that have no corresponding
+-- fd_match_stat_events rows at all — i.e. matches processed by the old
+-- blind-increment code before this migration, never verified under the
+-- new idempotent pipeline. Use the "Reconcile" action in /admin to requeue
+-- them (safe — see app/admin/actions.ts's requeueForReconciliation).
+create or replace function count_unverified_processed(p_competition_code text)
+returns integer as $$
+  select count(*)::integer
+  from fd_sync_queue q
+  where q.competition_code = p_competition_code
+    and q.processed = true
+    and not exists (
+      select 1 from fd_match_stat_events e where e.match_id = q.match_id
+    );
+$$ language sql stable;

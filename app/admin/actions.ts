@@ -179,18 +179,26 @@ export async function runGenerationNow() {
 
 // Same "trigger an out-of-schedule run" idea as runGenerationNow above, but
 // for the football-data.org stats sync (lib/footballDataSync.ts) — the
-// daily cron can only process a bounded number of matches per invocation to
+// cron can only process a bounded number of matches per invocation to
 // respect the vendor's rate limit, so after a long gap there can be a real
 // multi-day backlog. This button is the fastest honest way to burn that
-// down faster than once-a-day, without needing a second cron slot.
+// down faster than the schedule alone.
+//
+// runSyncTick() holds its own mutual-exclusion lock (sync_runs), so if the
+// cron (or another admin) is already mid-run this just reports that back
+// instead of actually starting a second, overlapping run.
 export async function runSyncNow() {
   const admin = await requireAdmin()
   if (!admin) redirect('/')
   if (!dbConfigured()) redirect('/admin')
 
   try {
-    await runSyncTick()
-    await logAdminAction(admin.id, 'manual_sync_run', 'sync_run')
+    const result = await runSyncTick({ trigger: 'manual' })
+    if (result.skipped) {
+      await logAdminAction(admin.id, 'manual_sync_run_skipped', 'sync_run', undefined, { reason: result.reason })
+      redirect(`/admin?error=${encodeURIComponent('A sync is already running — try again in a minute.')}`)
+    }
+    await logAdminAction(admin.id, 'manual_sync_run', 'sync_run', result.runId)
   } catch (err) {
     console.error('runSyncNow failed:', err)
     redirect(`/admin?error=${encodeURIComponent('Sync run failed — check the server logs.')}`)
@@ -198,4 +206,33 @@ export async function runSyncNow() {
 
   revalidatePath('/admin')
   redirect('/admin?synced=1')
+}
+
+// Non-destructive correction tool for Phase 5's "audit for duplicate or
+// missing statistics": marks a competition's already-processed matches as
+// pending again so they flow back through the now-idempotent pipeline
+// (apply_match_stats in supabase/schema.sql). This can only ever correct
+// fd_player_stats toward what each match's real event data says — it
+// never zeroes or deletes anything itself, and reprocessing a match that
+// was already correct nets a zero delta. Safe to run repeatedly.
+export async function requeueForReconciliation(formData: FormData) {
+  const admin = await requireAdmin()
+  if (!admin) redirect('/')
+  const competitionCode = String(formData.get('competitionCode') || '').trim()
+  if (!dbConfigured() || !competitionCode) redirect('/admin')
+
+  const supabase = getSupabase()
+  const { error, count } = await supabase
+    .from('fd_sync_queue')
+    .update({ processed: false, processed_at: null, claimed_at: null, claimed_by: null }, { count: 'exact' })
+    .eq('competition_code', competitionCode)
+    .eq('processed', true)
+
+  if (error) {
+    redirect(`/admin?error=${encodeURIComponent(`Reconcile failed for ${competitionCode}: ${error.message}`)}`)
+  }
+  await logAdminAction(admin.id, 'requeue_for_reconciliation', 'sync_queue', competitionCode, { requeued: count ?? 0 })
+
+  revalidatePath('/admin')
+  redirect(`/admin?synced=1`)
 }

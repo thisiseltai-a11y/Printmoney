@@ -11,6 +11,7 @@
 // (silently, not crash) while goals/cards still work since those shapes are
 // well-documented and used elsewhere in this file already. Check real data
 // after the first sync runs.
+import { randomUUID } from 'node:crypto'
 import { getSupabase } from './supabase'
 
 const BASE_URL = 'https://api.football-data.org/v4'
@@ -167,12 +168,12 @@ export async function enqueueFinishedMatches(competitionCode: string, season: nu
   return { enqueued: rows.length }
 }
 
-interface MatchPlayerRef {
+export interface MatchPlayerRef {
   id?: number
   name?: string
 }
 
-interface MatchDetail {
+export interface MatchDetail {
   homeTeam?: { lineup?: MatchPlayerRef[]; bench?: MatchPlayerRef[] }
   awayTeam?: { lineup?: MatchPlayerRef[]; bench?: MatchPlayerRef[] }
   goals?: { type?: string; scorer?: MatchPlayerRef }[]
@@ -180,65 +181,45 @@ interface MatchDetail {
   substitutions?: { playerIn?: MatchPlayerRef }[]
 }
 
-type StatField = 'appearances' | 'goals' | 'yellow_cards' | 'red_cards'
-type StatDelta = { name: string } & Partial<Record<StatField, number>>
-
-async function bumpPlayerStat(supabase: Supabase, competitionCode: string, season: number, playerId: number, delta: StatDelta) {
-  const { data: existing } = await supabase
-    .from('fd_player_stats')
-    .select('id, appearances, goals, yellow_cards, red_cards')
-    .eq('competition_code', competitionCode)
-    .eq('season', season)
-    .eq('player_id', playerId)
-    .maybeSingle()
-
-  if (existing) {
-    const update: Partial<Record<StatField, number>> = {}
-    ;(['appearances', 'goals', 'yellow_cards', 'red_cards'] as const).forEach((field) => {
-      const amount = delta[field]
-      if (amount) update[field] = (existing[field] ?? 0) + amount
-    })
-    if (Object.keys(update).length > 0) {
-      await supabase.from('fd_player_stats').update(update).eq('id', existing.id)
-    }
-  } else {
-    await supabase.from('fd_player_stats').insert({
-      competition_code: competitionCode,
-      season,
-      player_id: playerId,
-      player_name: delta.name,
-      appearances: delta.appearances ?? 0,
-      goals: delta.goals ?? 0,
-      yellow_cards: delta.yellow_cards ?? 0,
-      red_cards: delta.red_cards ?? 0,
-    })
-  }
+export type StatType = 'appearance' | 'goal' | 'yellow_card' | 'red_card'
+export interface MatchStatEvent {
+  playerId: number
+  playerName: string
+  statType: StatType
+  amount: number
 }
 
-async function applyMatchEvents(supabase: Supabase, competitionCode: string, season: number, match: MatchDetail) {
-  const deltas = new Map<number, StatDelta>()
-  const bump = (ref: MatchPlayerRef | undefined, field: StatField) => {
+// Pure, DB-free computation of what one match's detail payload credits to
+// each player — exported so this can be unit-tested without a database or
+// network. This used to also write straight to fd_player_stats (blindly
+// adding to whatever was already there); now it only computes the numbers,
+// and apply_match_stats() in supabase/schema.sql is what actually persists
+// them, idempotently, via the fd_match_stat_events ledger (see that
+// function's comment for why the split matters: it's what makes
+// reprocessing the same match — on purpose or by accident — safe).
+export function computeMatchStatEvents(match: MatchDetail): MatchStatEvent[] {
+  const amounts = new Map<string, MatchStatEvent>()
+  const bump = (ref: MatchPlayerRef | undefined, statType: StatType) => {
     if (!ref?.id || !ref.name) return
-    const existing = deltas.get(ref.id) ?? { name: ref.name }
-    existing[field] = (existing[field] ?? 0) + 1
-    deltas.set(ref.id, existing)
+    const key = `${ref.id}:${statType}`
+    const existing = amounts.get(key)
+    if (existing) existing.amount += 1
+    else amounts.set(key, { playerId: ref.id, playerName: ref.name, statType, amount: 1 })
   }
 
   for (const side of [match.homeTeam, match.awayTeam]) {
-    for (const p of side?.lineup ?? []) bump(p, 'appearances')
+    for (const p of side?.lineup ?? []) bump(p, 'appearance')
   }
-  for (const sub of match.substitutions ?? []) bump(sub.playerIn, 'appearances')
+  for (const sub of match.substitutions ?? []) bump(sub.playerIn, 'appearance')
   for (const g of match.goals ?? []) {
-    if (g.type !== 'OWN') bump(g.scorer, 'goals')
+    if (g.type !== 'OWN') bump(g.scorer, 'goal')
   }
   for (const b of match.bookings ?? []) {
-    if (b.card === 'YELLOW_CARD') bump(b.player, 'yellow_cards')
-    if (b.card === 'RED_CARD' || b.card === 'YELLOW_RED_CARD') bump(b.player, 'red_cards')
+    if (b.card === 'YELLOW_CARD') bump(b.player, 'yellow_card')
+    if (b.card === 'RED_CARD' || b.card === 'YELLOW_RED_CARD') bump(b.player, 'red_card')
   }
 
-  await Promise.all(
-    Array.from(deltas.entries()).map(([playerId, delta]) => bumpPlayerStat(supabase, competitionCode, season, playerId, delta))
-  )
+  return Array.from(amounts.values())
 }
 
 export interface BatchResult {
@@ -249,123 +230,212 @@ export interface BatchResult {
   rateLimited?: boolean
 }
 
-export async function processQueueBatch(competitionCode: string, season: number, limit: number): Promise<BatchResult> {
+// How long a claim on a queue row is honored before another invocation is
+// allowed to reclaim it as abandoned (see claim_sync_queue_batch's comment
+// in supabase/schema.sql). Comfortably longer than one fdFetch call could
+// ever take, short enough that a genuinely dead invocation's rows aren't
+// stuck for long.
+const CLAIM_STALE_MINUTES = 5
+
+export async function processQueueBatch(competitionCode: string, season: number, limit: number, claimId: string): Promise<BatchResult> {
   const supabase = getSupabase()
-  const { data: pending } = await supabase
-    .from('fd_sync_queue')
-    .select('id, match_id')
-    .eq('competition_code', competitionCode)
-    .eq('processed', false)
-    .order('featured', { ascending: false })
-    .order('id', { ascending: true })
-    .limit(limit)
+  const { data: claimed, error: claimError } = await supabase.rpc('claim_sync_queue_batch', {
+    p_competition_code: competitionCode,
+    p_limit: limit,
+    p_claim_id: claimId,
+    p_stale_minutes: CLAIM_STALE_MINUTES,
+  })
+  if (claimError) return { processed: 0, errors: [`claim failed for ${competitionCode}: ${claimError.message}`] }
 
   const errors: string[] = []
   let processed = 0
   let rateLimited = false
 
-  for (const row of pending ?? []) {
-    if (rateLimited) break
+  for (const row of (claimed as { id: number; match_id: number }[] | null) ?? []) {
+    if (rateLimited) {
+      // Not claimed-and-skipped — release immediately rather than making
+      // the next invocation wait out the full stale window for a row we
+      // simply never got to this tick.
+      await supabase.from('fd_sync_queue').update({ claimed_at: null, claimed_by: null }).eq('id', row.id)
+      continue
+    }
     try {
       const match = await fdFetch<MatchDetail>(`/matches/${row.match_id}`)
-      await applyMatchEvents(supabase, competitionCode, season, match)
-      await supabase.from('fd_sync_queue').update({ processed: true, processed_at: new Date().toISOString() }).eq('id', row.id)
+      const events = computeMatchStatEvents(match)
+      const { error: applyError } = await supabase.rpc('apply_match_stats', {
+        p_match_id: row.match_id,
+        p_queue_id: row.id,
+        p_competition_code: competitionCode,
+        p_season: season,
+        p_events: events.map((e) => ({ player_id: e.playerId, player_name: e.playerName, stat_type: e.statType, amount: e.amount })),
+      })
+      if (applyError) throw applyError
       processed++
     } catch (err) {
       errors.push(`match ${row.match_id}: ${String(err)}`)
       if (err instanceof RateLimitError) rateLimited = true
+      // Release the claim either way so a transient failure (not a 429) is
+      // immediately retryable next tick instead of waiting out the stale
+      // window — the row is still unprocessed, apply_match_stats never ran
+      // (or rolled back whole), so there's nothing to undo.
+      await supabase.from('fd_sync_queue').update({ claimed_at: null, claimed_by: null }).eq('id', row.id)
     }
   }
 
   return { processed, errors, rateLimited }
 }
 
-export interface SyncTickResult {
-  [competitionCode: string]:
-    | { squad: { teams: number; players: number }; enqueue: { enqueued: number }; batch: BatchResult }
-    | { error: string }
+export interface CompetitionTickResult {
+  squad: { teams: number; players: number } | 'skipped' | null
+  enqueue: { enqueued: number } | null
+  batch: BatchResult
+  error?: string
 }
 
-// Called by app/api/cron/sync-stats, twice/day (06:00 and 18:00 UTC — see
-// vercel.json; Hobby allows multiple cron entries as long as each fires at
-// most once a day, so this isn't one schedule running twice, it's two
-// separate once-a-day schedules 12 hours apart). Vercel cuts the function
-// off at maxDuration (60s) — stop issuing new football-data.org calls with
-// margin to let in-flight work finish and the response return.
-const TICK_DEADLINE_MS = 52_000
+export type SyncTickResult =
+  | { skipped: true; reason: 'already_running' }
+  | { skipped: false; runId: number; competitions: Record<SyncCompetition, CompetitionTickResult> }
+
+// Called by app/api/cron/sync-stats three times/week-equivalent (06:00 and
+// 18:00 UTC daily, plus a Monday 03:00 UTC full-squad run — see
+// vercel.json; Hobby allows multiple cron entries as long as each
+// individual entry fires at most once a day, so this is three separate
+// once-a-day-or-less schedules, not one schedule running too often).
+// Vercel cuts the function off at maxDuration — stop issuing new
+// football-data.org calls with a safe shutdown buffer to let the
+// in-flight call finish, release the run lock, and let the response
+// return before the hard timeout hits.
+//
+// Raised from 52s/60s to 260s/280s on the assumption Fluid Compute is
+// active on this Vercel project (default for new projects; verify in
+// Project Settings → Functions if this tick starts timing out instead of
+// completing — see the session notes for how to check). Fluid Compute's
+// Active CPU billing doesn't charge for time spent waiting on pace()'s
+// setTimeout or on network I/O — which is ~99% of this function's
+// wall-clock time — so this long a duration costs a few seconds of real
+// CPU time per invocation, not 260s of it.
+const MAX_DURATION_MS = 280_000
+const SHUTDOWN_BUFFER_MS = 20_000
+const TICK_DEADLINE_MS = MAX_DURATION_MS - SHUTDOWN_BUFFER_MS
+
+// A sync invocation stuck in 'running' past this long is assumed crashed
+// (killed process, uncaught exception that skipped the finally block,
+// infra restart mid-tick) rather than genuinely still working — comfortably
+// longer than MAX_DURATION_MS so a live run is never mistaken for dead.
+const STALE_RUN_MINUTES = 10
+
+// Reaps any run stuck in 'running' past STALE_RUN_MINUTES, then tries to
+// start a new one. sync_runs' partial unique index (one row at a time with
+// status = 'running') is the actual mutual-exclusion lock — a concurrent
+// caller's insert hits a unique-violation (Postgres code 23505) and this
+// returns null instead of throwing, so the cron and a manual "Run sync
+// now" click (or two overlapping cron entries) can never run at the same
+// time; whichever loses just skips this invocation cleanly.
+async function acquireRunLock(supabase: Supabase, trigger: 'cron' | 'manual', fullSquad: boolean): Promise<number | null> {
+  await supabase
+    .from('sync_runs')
+    .update({ status: 'failed', finished_at: new Date().toISOString(), errors: ['abandoned — exceeded max run time'] })
+    .eq('status', 'running')
+    .lt('started_at', new Date(Date.now() - STALE_RUN_MINUTES * 60_000).toISOString())
+
+  const { data, error } = await supabase.from('sync_runs').insert({ trigger, full_squad: fullSquad }).select('id').single()
+  if (error) {
+    if (error.code === '23505') return null
+    throw error
+  }
+  return data.id
+}
+
+async function finishRunLock(
+  supabase: Supabase,
+  runId: number,
+  patch: { status: 'completed' | 'failed'; matchesProcessed: number; errors: string[]; summary?: unknown }
+) {
+  await supabase
+    .from('sync_runs')
+    .update({
+      status: patch.status,
+      finished_at: new Date().toISOString(),
+      matches_processed: patch.matchesProcessed,
+      errors: patch.errors,
+      summary: patch.summary ?? null,
+    })
+    .eq('id', runId)
+}
 
 // Refreshes bios + enqueues newly-finished matches for every competition,
 // then drains the match-detail queue one match at a time, round-robin
 // across competitions, until the shared per-invocation call budget (paced
-// in fdFetch, see its comment) runs out or every queue is empty. Draining
+// in fdFetch, see its comment) runs out or every queue is empty — the
+// `exhausted` check below means a tick that clears the whole backlog stops
+// immediately rather than idling until TICK_DEADLINE_MS. Draining
 // round-robin — rather than fully processing one competition before the
-// next, as this used to — means whichever competition runs first can't eat
-// the whole budget while the others get zero progress for the day; a full
-// mid-season backlog still takes many invocations to clear (same as
-// before), but every day now makes guaranteed, evenly-spread progress
-// instead of a burst of calls that could silently 429 partway through.
+// next — means whichever competition runs first can't eat the whole
+// budget while the others get zero progress for the day.
 //
-// `skipSquad` lets the second of the day's two cron invocations (see
-// vercel.json — Hobby allows multiple cron entries, each capped at once a
-// day, so running the same idempotent route twice a day roughly doubles
-// match-detail throughput) skip the 3 squad-bio calls, which only refresh
-// player names/positions/crests and barely change day to day — not the
-// goals/cards/appearances tallies, which come from applyMatchEvents
-// regardless. That frees ~6.6s of the budget for more match-detail calls on
-// that run. enqueueFinishedMatches still runs every time, since that's how
-// newly-finished matches actually enter the backlog to begin with.
-export async function runSyncTick(options?: { skipSquad?: boolean }): Promise<SyncTickResult> {
-  const season = currentSeason()
-  const startedAt = Date.now()
-  let rateLimited = false
+// `fullSquad` opts a run into the 3 squad-bio calls, which only refresh
+// player names/positions/crests and barely change day to day outside
+// transfer windows — not the goals/cards/appearances tallies, which come
+// from computeMatchStatEvents/apply_match_stats regardless of squad sync
+// cadence (a transferred-in player who's never had a squad sync still gets
+// a correct fd_player_stats row the moment they're credited in a match —
+// apply_match_stats creates it if missing). Off by default so the two daily
+// ticks spend their whole budget on the match-detail backlog; the weekly
+// cron entry passes it explicitly.
+export async function runSyncTick(options?: { trigger?: 'cron' | 'manual'; fullSquad?: boolean }): Promise<SyncTickResult> {
+  const supabase = getSupabase()
+  const trigger = options?.trigger ?? 'cron'
+  const fullSquad = options?.fullSquad ?? false
 
-  const bio: Record<
-    SyncCompetition,
-    { squad: { teams: number; players: number } | null; enqueue: { enqueued: number } | null; error: string | null }
-  > = {
-    PL: { squad: null, enqueue: null, error: null },
-    PD: { squad: null, enqueue: null, error: null },
-    CL: { squad: null, enqueue: null, error: null },
-  }
+  const runId = await acquireRunLock(supabase, trigger, fullSquad)
+  if (runId === null) return { skipped: true, reason: 'already_running' }
 
-  for (const code of SYNC_COMPETITIONS) {
-    if (rateLimited) {
-      bio[code].error = 'skipped — rate limit hit earlier this tick'
-      continue
+  try {
+    const season = currentSeason()
+    const startedAt = Date.now()
+    let rateLimited = false
+    const claimId = `${trigger}-${runId}-${randomUUID()}`
+
+    const bio: Record<SyncCompetition, CompetitionTickResult> = {
+      PL: { squad: null, enqueue: null, batch: { processed: 0, errors: [] } },
+      PD: { squad: null, enqueue: null, batch: { processed: 0, errors: [] } },
+      CL: { squad: null, enqueue: null, batch: { processed: 0, errors: [] } },
     }
-    try {
-      if (!options?.skipSquad) bio[code].squad = await syncSquad(code, season)
-      bio[code].enqueue = await enqueueFinishedMatches(code, season)
-    } catch (err) {
-      if (err instanceof RateLimitError) rateLimited = true
-      bio[code].error = String(err)
-    }
-  }
 
-  const batch: Record<SyncCompetition, BatchResult> = {
-    PL: { processed: 0, errors: [] },
-    PD: { processed: 0, errors: [] },
-    CL: { processed: 0, errors: [] },
-  }
-  const exhausted = new Set<SyncCompetition>()
-  while (!rateLimited && exhausted.size < SYNC_COMPETITIONS.length && Date.now() - startedAt < TICK_DEADLINE_MS) {
     for (const code of SYNC_COMPETITIONS) {
-      if (exhausted.has(code) || rateLimited) continue
-      if (Date.now() - startedAt >= TICK_DEADLINE_MS) break
-      const result = await processQueueBatch(code, season, 1)
-      batch[code].processed += result.processed
-      batch[code].errors.push(...result.errors)
-      if (result.rateLimited) rateLimited = true
-      else if (result.processed === 0 && result.errors.length === 0) exhausted.add(code)
+      if (rateLimited) {
+        bio[code].error = 'skipped — rate limit hit earlier this tick'
+        continue
+      }
+      try {
+        bio[code].squad = fullSquad ? await syncSquad(code, season) : 'skipped'
+        bio[code].enqueue = await enqueueFinishedMatches(code, season)
+      } catch (err) {
+        if (err instanceof RateLimitError) rateLimited = true
+        bio[code].error = String(err)
+      }
     }
-  }
 
-  const summary: SyncTickResult = {}
-  for (const code of SYNC_COMPETITIONS) {
-    summary[code] =
-      bio[code].squad === null && bio[code].enqueue === null && bio[code].error
-        ? { error: bio[code].error! }
-        : { squad: bio[code].squad ?? { teams: 0, players: 0 }, enqueue: bio[code].enqueue ?? { enqueued: 0 }, batch: batch[code] }
+    const exhausted = new Set<SyncCompetition>()
+    while (!rateLimited && exhausted.size < SYNC_COMPETITIONS.length && Date.now() - startedAt < TICK_DEADLINE_MS) {
+      for (const code of SYNC_COMPETITIONS) {
+        if (exhausted.has(code) || rateLimited) continue
+        if (Date.now() - startedAt >= TICK_DEADLINE_MS) break
+        const result = await processQueueBatch(code, season, 1, claimId)
+        bio[code].batch.processed += result.processed
+        bio[code].batch.errors.push(...result.errors)
+        if (result.rateLimited) rateLimited = true
+        else if (result.processed === 0 && result.errors.length === 0) exhausted.add(code)
+      }
+    }
+
+    const matchesProcessed = SYNC_COMPETITIONS.reduce((sum, code) => sum + bio[code].batch.processed, 0)
+    const allErrors = SYNC_COMPETITIONS.flatMap((code) => bio[code].batch.errors.map((e) => `${code}: ${e}`))
+    await finishRunLock(supabase, runId, { status: 'completed', matchesProcessed, errors: allErrors, summary: bio })
+
+    return { skipped: false, runId, competitions: bio }
+  } catch (err) {
+    await finishRunLock(supabase, runId, { status: 'failed', matchesProcessed: 0, errors: [String(err)] })
+    throw err
   }
-  return summary
 }
