@@ -117,6 +117,24 @@ function closenessScore(ratio: number): number {
   return Math.max(0, 1 - Math.abs(ratio - ideal) / spread)
 }
 
+// closenessScore alone is a trap early in a season: with most of the
+// fixture list still to play, the points-gap-vs-remaining-games ratio
+// treats almost any outcome as "mathematically still live" — including an
+// elite team sitting 2nd being asked about relegation, or a mid-table side
+// being asked about the title. That's mathematically true but not a
+// genuinely relevant question yet. This dampens the score by how many
+// table places the team currently sits from the boundary the question is
+// actually about (1st for the title, the top-4 line, the drop-zone line) —
+// at the boundary itself the factor is 1 and does nothing; a team several
+// places removed gets scored toward 0 regardless of how much season is
+// left, so "obvious" outcomes get filtered out even when they're still
+// technically possible on points alone.
+function positionProximityFactor(position: number, boundaryPosition: number, totalTeams: number): number {
+  const gap = Math.abs(position - boundaryPosition)
+  const scale = Math.max(2, totalTeams / 3)
+  return Math.max(0, 1 - gap / scale)
+}
+
 export interface GeneratedCandidate {
   templateKey: string
   category: 'season' | 'player'
@@ -156,7 +174,7 @@ function leagueWinnerCandidates(table: StandingRow[], code: string, season: numb
       season,
       relatedTeamId: row.team.id,
       closesAt,
-      score: closenessScore(ratio),
+      score: closenessScore(ratio) * positionProximityFactor(row.position, 1, totalTeams),
     })
   }
   return out
@@ -192,7 +210,7 @@ function topFourCandidates(table: StandingRow[], code: string, season: number, c
       season,
       relatedTeamId: row.team.id,
       closesAt,
-      score: closenessScore(Math.abs(ratio)),
+      score: closenessScore(Math.abs(ratio)) * positionProximityFactor(row.position, 4, totalTeams),
     })
   })
   return out
@@ -230,7 +248,7 @@ function relegationCandidates(table: StandingRow[], code: string, season: number
       season,
       relatedTeamId: row.team.id,
       closesAt,
-      score: closenessScore(Math.abs(ratio)),
+      score: closenessScore(Math.abs(ratio)) * positionProximityFactor(row.position, totalTeams - 3, totalTeams),
     })
   })
   return out
@@ -296,7 +314,7 @@ function rivalryCandidates(table: StandingRow[], code: string, season: number, c
       relatedTeamId: trailing.team.id,
       params: { rivalTeamId: leading.team.id },
       closesAt,
-      score: closenessScore(ratio),
+      score: closenessScore(ratio) * positionProximityFactor(trailing.position, leading.position, totalTeams),
     })
   }
   return out
