@@ -13,6 +13,7 @@ import {
   recentForm,
 } from '@/lib/teamAnalytics'
 import { getTeamPlayerStats } from '@/lib/playerStats'
+import { SHOW_CARD_EVENTS } from '@/lib/dataCapabilities'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { isTeamWatched } from '@/lib/watchlist'
 import ConnectDataNotice from '@/components/ConnectDataNotice'
@@ -224,7 +225,7 @@ export default async function TeamPage({ params, searchParams }: TeamPageProps) 
           <FetchError message={playerStatsError} />
         ) : (
           <p className="mb-3 text-xs text-muted/70">
-            Goals, appearances and cards aggregated from this season&apos;s matches. A player shows no numbers until the
+            Goals and appearances aggregated from this season&apos;s matches. A player shows no numbers until the
             sync job has processed one of their matches.
           </p>
         )}
@@ -247,7 +248,7 @@ export default async function TeamPage({ params, searchParams }: TeamPageProps) 
                         <span title="Goals" className="font-semibold text-ink">
                           {s.goals} G
                         </span>
-                        {(s.yellow_cards > 0 || s.red_cards > 0) && (
+                        {SHOW_CARD_EVENTS && (s.yellow_cards > 0 || s.red_cards > 0) && (
                           <span title="Yellow / red cards">
                             {s.yellow_cards}🟨{s.red_cards > 0 ? ` ${s.red_cards}🟥` : ''}
                           </span>

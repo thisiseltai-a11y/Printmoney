@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import type { Match } from '@/lib/footballData'
+import { SHOW_CARD_EVENTS, SHOW_SUBSTITUTION_EVENTS } from '@/lib/dataCapabilities'
 
 type EventTone = 'goal' | 'yellow' | 'red' | 'sub'
 
@@ -91,12 +92,16 @@ export function eventKeys(match: Match): Set<string> {
   ;(match.goals ?? []).forEach((g, i) => {
     keys.add(`goal:${i}:${g.scorer?.id ?? g.scorer?.name ?? 'unknown'}:${g.minute}:${g.type}`)
   })
-  ;(match.bookings ?? []).forEach((b, i) => {
-    keys.add(`card:${i}:${b.player?.id ?? b.player?.name ?? 'unknown'}:${b.minute}:${b.card}`)
-  })
-  ;(match.substitutions ?? []).forEach((s, i) => {
-    keys.add(`sub:${i}:${s.playerIn?.id ?? s.playerIn?.name}:${s.playerOut?.id ?? s.playerOut?.name}:${s.minute}`)
-  })
+  if (SHOW_CARD_EVENTS) {
+    ;(match.bookings ?? []).forEach((b, i) => {
+      keys.add(`card:${i}:${b.player?.id ?? b.player?.name ?? 'unknown'}:${b.minute}:${b.card}`)
+    })
+  }
+  if (SHOW_SUBSTITUTION_EVENTS) {
+    ;(match.substitutions ?? []).forEach((s, i) => {
+      keys.add(`sub:${i}:${s.playerIn?.id ?? s.playerIn?.name}:${s.playerOut?.id ?? s.playerOut?.name}:${s.minute}`)
+    })
+  }
   return keys
 }
 
@@ -157,50 +162,54 @@ export default function MatchTimeline({ match, highlightedKeys }: { match: Match
     })
   })
 
-  ;(match.bookings ?? []).forEach((b, i) => {
-    if (b.minute === null) return
-    const key = `card:${i}:${b.player?.id ?? b.player?.name ?? 'unknown'}:${b.minute}:${b.card}`
-    ascending.push({
-      kind: 'event',
-      key,
-      minute: b.minute,
-      isHome: b.team?.id === match.homeTeam.id,
-      tone: b.card === 'RED_CARD' || b.card === 'YELLOW_RED_CARD' ? 'red' : 'yellow',
-      secondYellow: b.card === 'YELLOW_RED_CARD',
-      node: (
-        <div className={highlightedKeys?.has(key) ? 'animate-pulse' : ''}>
-          <p className="font-medium text-ink">
-            <PlayerLink id={b.player?.id} name={b.player?.name} />
-          </p>
-          <p className="text-[11px] text-muted">
-            {b.card === 'YELLOW_RED_CARD' ? 'Second yellow card' : b.card === 'RED_CARD' ? 'Red card' : 'Yellow card'}
-          </p>
-        </div>
-      ),
+  if (SHOW_CARD_EVENTS) {
+    ;(match.bookings ?? []).forEach((b, i) => {
+      if (b.minute === null) return
+      const key = `card:${i}:${b.player?.id ?? b.player?.name ?? 'unknown'}:${b.minute}:${b.card}`
+      ascending.push({
+        kind: 'event',
+        key,
+        minute: b.minute,
+        isHome: b.team?.id === match.homeTeam.id,
+        tone: b.card === 'RED_CARD' || b.card === 'YELLOW_RED_CARD' ? 'red' : 'yellow',
+        secondYellow: b.card === 'YELLOW_RED_CARD',
+        node: (
+          <div className={highlightedKeys?.has(key) ? 'animate-pulse' : ''}>
+            <p className="font-medium text-ink">
+              <PlayerLink id={b.player?.id} name={b.player?.name} />
+            </p>
+            <p className="text-[11px] text-muted">
+              {b.card === 'YELLOW_RED_CARD' ? 'Second yellow card' : b.card === 'RED_CARD' ? 'Red card' : 'Yellow card'}
+            </p>
+          </div>
+        ),
+      })
     })
-  })
+  }
 
-  ;(match.substitutions ?? []).forEach((s, i) => {
-    if (s.minute === null) return
-    const key = `sub:${i}:${s.playerIn?.id ?? s.playerIn?.name}:${s.playerOut?.id ?? s.playerOut?.name}:${s.minute}`
-    ascending.push({
-      kind: 'event',
-      key,
-      minute: s.minute,
-      isHome: s.team?.id === match.homeTeam.id,
-      tone: 'sub',
-      node: (
-        <div className={highlightedKeys?.has(key) ? 'animate-pulse' : ''}>
-          <p className="leading-snug text-good">
-            <PlayerLink id={s.playerIn?.id} name={s.playerIn?.name} /> <span className="text-[11px]">in</span>
-          </p>
-          <p className="leading-snug text-critical">
-            <PlayerLink id={s.playerOut?.id} name={s.playerOut?.name} /> <span className="text-[11px]">off</span>
-          </p>
-        </div>
-      ),
+  if (SHOW_SUBSTITUTION_EVENTS) {
+    ;(match.substitutions ?? []).forEach((s, i) => {
+      if (s.minute === null) return
+      const key = `sub:${i}:${s.playerIn?.id ?? s.playerIn?.name}:${s.playerOut?.id ?? s.playerOut?.name}:${s.minute}`
+      ascending.push({
+        kind: 'event',
+        key,
+        minute: s.minute,
+        isHome: s.team?.id === match.homeTeam.id,
+        tone: 'sub',
+        node: (
+          <div className={highlightedKeys?.has(key) ? 'animate-pulse' : ''}>
+            <p className="leading-snug text-good">
+              <PlayerLink id={s.playerIn?.id} name={s.playerIn?.name} /> <span className="text-[11px]">in</span>
+            </p>
+            <p className="leading-snug text-critical">
+              <PlayerLink id={s.playerOut?.id} name={s.playerOut?.name} /> <span className="text-[11px]">off</span>
+            </p>
+          </div>
+        ),
+      })
     })
-  })
+  }
 
   ascending.sort((a, b) => (a.kind === 'event' && b.kind === 'event' ? a.minute - b.minute : 0))
 

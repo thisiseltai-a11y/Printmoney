@@ -3,6 +3,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { currentSeason } from '@/lib/footballDataSync'
 import { playerStatsConfigured, searchPlayers, type PlayerStatRow } from '@/lib/playerStats'
+import { SHOW_CARD_EVENTS } from '@/lib/dataCapabilities'
 import FetchError from '@/components/football/FetchError'
 import DataGapNotice from '@/components/DataGapNotice'
 import { SITE_NAME } from '@/config/site'
@@ -29,8 +30,12 @@ function PlayerTable({ rows }: { rows: PlayerStatRow[] }) {
           <th className="w-14 pb-2 text-center font-medium">Pos</th>
           <th className="w-10 pb-2 text-center font-medium">App</th>
           <th className="w-10 pb-2 text-center font-medium">Gls</th>
-          <th className="w-10 pb-2 text-center font-medium">YC</th>
-          <th className="w-10 pb-2 text-center font-medium">RC</th>
+          {SHOW_CARD_EVENTS && (
+            <>
+              <th className="w-10 pb-2 text-center font-medium">YC</th>
+              <th className="w-10 pb-2 text-center font-medium">RC</th>
+            </>
+          )}
           <th className="w-20 pb-2 text-right font-medium"></th>
         </tr>
       </thead>
@@ -55,8 +60,12 @@ function PlayerTable({ rows }: { rows: PlayerStatRow[] }) {
             <td className="py-2 text-center text-muted">{p.position ?? '—'}</td>
             <td className="py-2 text-center text-muted">{p.appearances}</td>
             <td className="py-2 text-center font-semibold text-ink">{p.goals}</td>
-            <td className="py-2 text-center text-muted">{p.yellow_cards}</td>
-            <td className="py-2 text-center text-muted">{p.red_cards}</td>
+            {SHOW_CARD_EVENTS && (
+              <>
+                <td className="py-2 text-center text-muted">{p.yellow_cards}</td>
+                <td className="py-2 text-center text-muted">{p.red_cards}</td>
+              </>
+            )}
             <td className="py-2 text-right">
               <Link href={`/compare?ids=${p.player_id}`} className="text-xs text-accent hover:underline">
                 Compare
@@ -101,7 +110,7 @@ export default async function PlayersPage({
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <h1 className="font-grotesk text-2xl font-semibold text-ink">Players</h1>
       <p className="mt-1 text-sm text-muted">
-        Goals, appearances and cards aggregated from this season&apos;s matches. Sorted by goals.
+        Goals and appearances aggregated from this season&apos;s matches. Sorted by goals.
       </p>
 
       <form className="mt-6 flex flex-wrap items-center gap-3" method="get">

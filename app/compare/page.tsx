@@ -3,6 +3,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { currentSeason } from '@/lib/footballDataSync'
 import { getPlayersByIds, playerStatsConfigured, searchPlayers } from '@/lib/playerStats'
+import { SHOW_CARD_EVENTS } from '@/lib/dataCapabilities'
 import FetchError from '@/components/football/FetchError'
 import DataGapNotice from '@/components/DataGapNotice'
 import { SITE_NAME } from '@/config/site'
@@ -55,15 +56,19 @@ export default async function ComparePage({
   const STATS: { key: 'appearances' | 'goals' | 'yellow_cards' | 'red_cards'; label: string }[] = [
     { key: 'appearances', label: 'Appearances' },
     { key: 'goals', label: 'Goals' },
-    { key: 'yellow_cards', label: 'Yellow cards' },
-    { key: 'red_cards', label: 'Red cards' },
+    ...(SHOW_CARD_EVENTS
+      ? [
+          { key: 'yellow_cards' as const, label: 'Yellow cards' },
+          { key: 'red_cards' as const, label: 'Red cards' },
+        ]
+      : []),
   ]
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <h1 className="font-grotesk text-2xl font-semibold text-ink">Player Comparison</h1>
       <p className="mt-1 text-sm text-muted">
-        Goals, appearances and cards aggregated from this season&apos;s matches — up to {MAX_COMPARE} players at once.
+        Goals and appearances aggregated from this season&apos;s matches — up to {MAX_COMPARE} players at once.
       </p>
 
       <section className="mt-6 rounded-card border border-line bg-panel p-5">

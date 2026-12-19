@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { TERMINAL_STATUSES, type Match } from '@/lib/footballData'
+import { SHOW_CARD_EVENTS, SHOW_SUBSTITUTION_EVENTS } from '@/lib/dataCapabilities'
 import MatchScoreboard from './MatchScoreboard'
 import MatchTimeline, { eventKeys } from './MatchTimeline'
 import MatchLineups from './MatchLineups'
@@ -41,8 +42,8 @@ export default function LiveMatchView({
   // status (nothing left to refresh); otherwise keeps polling through
   // SCHEDULED/TIMED too, so a page opened before kickoff still picks up
   // the match going live without the viewer needing to reload. Polls
-  // faster while IN_PLAY (see LIVE_POLL_INTERVAL_MS) so goals, cards and
-  // subs appear here on their own, without a manual refresh.
+  // faster while IN_PLAY (see LIVE_POLL_INTERVAL_MS) so goals appear here
+  // on their own, without a manual refresh.
   useEffect(() => {
     if (TERMINAL_STATUSES.has(match.status)) return
     let cancelled = false
@@ -78,7 +79,10 @@ export default function LiveMatchView({
 
   useEffect(() => () => clearTimeout(highlightTimer.current), [])
 
-  const hasEvents = (match.goals?.length ?? 0) > 0 || (match.bookings?.length ?? 0) > 0 || (match.substitutions?.length ?? 0) > 0
+  const hasEvents =
+    (match.goals?.length ?? 0) > 0 ||
+    (SHOW_CARD_EVENTS && (match.bookings?.length ?? 0) > 0) ||
+    (SHOW_SUBSTITUTION_EVENTS && (match.substitutions?.length ?? 0) > 0)
   const isLive = match.status === 'IN_PLAY' || match.status === 'PAUSED'
 
   const overview = (
@@ -88,7 +92,7 @@ export default function LiveMatchView({
           <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
             <span aria-hidden>⚽</span> Match events
           </h2>
-          <p className="mt-1 text-xs text-muted">Live goals, cards and substitutions.</p>
+          <p className="mt-1 text-xs text-muted">Live goals.</p>
           <div className="mt-4">
             <MatchTimeline match={match} highlightedKeys={highlightedKeys} />
           </div>
