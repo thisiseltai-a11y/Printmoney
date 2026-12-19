@@ -16,11 +16,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Supabase or football-data.org API key not configured' }, { status: 503 })
   }
 
-  const summary = await runSyncTick()
+  // Vercel Hobby allows multiple daily cron entries (each capped at once a
+  // day), so vercel.json schedules this route twice: once at 06:00 UTC with
+  // a full squad-bio refresh, and again at 18:00 UTC with ?skipSquad=1 to
+  // skip the redundant squad resync (rosters rarely change day to day) and
+  // spend that time draining the match-detail backlog instead.
+  const skipSquad = request.nextUrl.searchParams.get('skipSquad') === '1'
+  const summary = await runSyncTick({ skipSquad })
   // Standings are freshest right after the stats sync above, so the
   // standalone-prediction generation/resolution cycle runs right here
-  // rather than as a second cron entry (this project's Hobby plan is
-  // effectively limited to one cron schedule).
+  // rather than as a separate cron entry.
   await runGenerationCycle()
   return NextResponse.json({ ok: true, summary })
 }

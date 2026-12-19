@@ -286,9 +286,12 @@ export interface SyncTickResult {
     | { error: string }
 }
 
-// Called by app/api/cron/sync-stats, once/day (Hobby plan). Vercel cuts the
-// function off at maxDuration (60s) — stop issuing new football-data.org
-// calls with margin to let in-flight work finish and the response return.
+// Called by app/api/cron/sync-stats, twice/day (06:00 and 18:00 UTC — see
+// vercel.json; Hobby allows multiple cron entries as long as each fires at
+// most once a day, so this isn't one schedule running twice, it's two
+// separate once-a-day schedules 12 hours apart). Vercel cuts the function
+// off at maxDuration (60s) — stop issuing new football-data.org calls with
+// margin to let in-flight work finish and the response return.
 const TICK_DEADLINE_MS = 52_000
 
 // Refreshes bios + enqueues newly-finished matches for every competition,
@@ -301,7 +304,17 @@ const TICK_DEADLINE_MS = 52_000
 // mid-season backlog still takes many invocations to clear (same as
 // before), but every day now makes guaranteed, evenly-spread progress
 // instead of a burst of calls that could silently 429 partway through.
-export async function runSyncTick(): Promise<SyncTickResult> {
+//
+// `skipSquad` lets the second of the day's two cron invocations (see
+// vercel.json — Hobby allows multiple cron entries, each capped at once a
+// day, so running the same idempotent route twice a day roughly doubles
+// match-detail throughput) skip the 3 squad-bio calls, which only refresh
+// player names/positions/crests and barely change day to day — not the
+// goals/cards/appearances tallies, which come from applyMatchEvents
+// regardless. That frees ~6.6s of the budget for more match-detail calls on
+// that run. enqueueFinishedMatches still runs every time, since that's how
+// newly-finished matches actually enter the backlog to begin with.
+export async function runSyncTick(options?: { skipSquad?: boolean }): Promise<SyncTickResult> {
   const season = currentSeason()
   const startedAt = Date.now()
   let rateLimited = false
@@ -321,7 +334,7 @@ export async function runSyncTick(): Promise<SyncTickResult> {
       continue
     }
     try {
-      bio[code].squad = await syncSquad(code, season)
+      if (!options?.skipSquad) bio[code].squad = await syncSquad(code, season)
       bio[code].enqueue = await enqueueFinishedMatches(code, season)
     } catch (err) {
       if (err instanceof RateLimitError) rateLimited = true

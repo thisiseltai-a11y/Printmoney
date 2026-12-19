@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/sync-stats",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron/sync-stats?skipSquad=1",
+      "schedule": "0 18 * * *"
     }
   ]
 }
