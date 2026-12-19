@@ -59,13 +59,38 @@ export function currentSeason(): number {
 
 type Supabase = ReturnType<typeof getSupabase>
 
+// Distinguished from a generic fetch failure so callers can stop issuing
+// further calls for the rest of this tick instead of retrying into a wall.
+class RateLimitError extends Error {}
+
+// Every football-data.org call in a tick — bios, enqueue, and every queued
+// match detail, across all three competitions — shares this one pacer, so
+// nothing can burst past the plan's per-minute quota no matter which order
+// callers happen to run in. ~2.2s/call keeps us under the documented
+// 30-calls/minute limit with margin; previously there was no pacing at all,
+// which meant a tick's ~27 back-to-back calls could trip the real limiter
+// within the first second or two, 429-ing most of that day's work silently
+// (processQueueBatch swallows per-match errors into its `errors` list, and
+// the whole run looked "successful" in the cron summary either way) — the
+// likely cause of goal totals lagging far behind how many matches have
+// actually been played.
+const MIN_CALL_INTERVAL_MS = 2200
+let lastCallAt = 0
+async function pace(): Promise<void> {
+  const wait = lastCallAt + MIN_CALL_INTERVAL_MS - Date.now()
+  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
+  lastCallAt = Date.now()
+}
+
 async function fdFetch<T>(path: string): Promise<T> {
+  await pace()
   const res = await fetch(`${BASE_URL}${path}`, {
     headers: { 'X-Auth-Token': process.env.FOOTBALL_DATA_API_KEY as string },
     cache: 'no-store',
   })
   if (!res.ok) {
     const body = await res.text().catch(() => '')
+    if (res.status === 429) throw new RateLimitError(`football-data.org 429 on ${path}`)
     throw new Error(`football-data.org ${res.status} on ${path}${body ? ` — ${body.slice(0, 300)}` : ''}`)
   }
   return res.json() as Promise<T>
@@ -219,6 +244,9 @@ async function applyMatchEvents(supabase: Supabase, competitionCode: string, sea
 export interface BatchResult {
   processed: number
   errors: string[]
+  // Set once a call 429s — the caller should stop issuing more calls this
+  // tick rather than keep retrying into a limiter that's already tripped.
+  rateLimited?: boolean
 }
 
 export async function processQueueBatch(competitionCode: string, season: number, limit: number): Promise<BatchResult> {
@@ -234,8 +262,10 @@ export async function processQueueBatch(competitionCode: string, season: number,
 
   const errors: string[] = []
   let processed = 0
+  let rateLimited = false
 
   for (const row of pending ?? []) {
+    if (rateLimited) break
     try {
       const match = await fdFetch<MatchDetail>(`/matches/${row.match_id}`)
       await applyMatchEvents(supabase, competitionCode, season, match)
@@ -243,10 +273,11 @@ export async function processQueueBatch(competitionCode: string, season: number,
       processed++
     } catch (err) {
       errors.push(`match ${row.match_id}: ${String(err)}`)
+      if (err instanceof RateLimitError) rateLimited = true
     }
   }
 
-  return { processed, errors }
+  return { processed, errors, rateLimited }
 }
 
 export interface SyncTickResult {
@@ -255,24 +286,73 @@ export interface SyncTickResult {
     | { error: string }
 }
 
-// Called by app/api/cron/sync-stats. Per competition: refresh bios (1
-// call), enqueue newly-finished matches (1 call), then drain up to
-// `matchesPerCompetition` queued match details — sized so 3 competitions
-// stays under the plan's 30-calls/minute limit in one invocation.
-export async function runSyncTick(matchesPerCompetition = 7): Promise<SyncTickResult> {
+// Called by app/api/cron/sync-stats, once/day (Hobby plan). Vercel cuts the
+// function off at maxDuration (60s) — stop issuing new football-data.org
+// calls with margin to let in-flight work finish and the response return.
+const TICK_DEADLINE_MS = 52_000
+
+// Refreshes bios + enqueues newly-finished matches for every competition,
+// then drains the match-detail queue one match at a time, round-robin
+// across competitions, until the shared per-invocation call budget (paced
+// in fdFetch, see its comment) runs out or every queue is empty. Draining
+// round-robin — rather than fully processing one competition before the
+// next, as this used to — means whichever competition runs first can't eat
+// the whole budget while the others get zero progress for the day; a full
+// mid-season backlog still takes many invocations to clear (same as
+// before), but every day now makes guaranteed, evenly-spread progress
+// instead of a burst of calls that could silently 429 partway through.
+export async function runSyncTick(): Promise<SyncTickResult> {
   const season = currentSeason()
-  const summary: SyncTickResult = {}
+  const startedAt = Date.now()
+  let rateLimited = false
+
+  const bio: Record<
+    SyncCompetition,
+    { squad: { teams: number; players: number } | null; enqueue: { enqueued: number } | null; error: string | null }
+  > = {
+    PL: { squad: null, enqueue: null, error: null },
+    PD: { squad: null, enqueue: null, error: null },
+    CL: { squad: null, enqueue: null, error: null },
+  }
 
   for (const code of SYNC_COMPETITIONS) {
+    if (rateLimited) {
+      bio[code].error = 'skipped — rate limit hit earlier this tick'
+      continue
+    }
     try {
-      const squad = await syncSquad(code, season)
-      const enqueue = await enqueueFinishedMatches(code, season)
-      const batch = await processQueueBatch(code, season, matchesPerCompetition)
-      summary[code] = { squad, enqueue, batch }
+      bio[code].squad = await syncSquad(code, season)
+      bio[code].enqueue = await enqueueFinishedMatches(code, season)
     } catch (err) {
-      summary[code] = { error: String(err) }
+      if (err instanceof RateLimitError) rateLimited = true
+      bio[code].error = String(err)
     }
   }
 
+  const batch: Record<SyncCompetition, BatchResult> = {
+    PL: { processed: 0, errors: [] },
+    PD: { processed: 0, errors: [] },
+    CL: { processed: 0, errors: [] },
+  }
+  const exhausted = new Set<SyncCompetition>()
+  while (!rateLimited && exhausted.size < SYNC_COMPETITIONS.length && Date.now() - startedAt < TICK_DEADLINE_MS) {
+    for (const code of SYNC_COMPETITIONS) {
+      if (exhausted.has(code) || rateLimited) continue
+      if (Date.now() - startedAt >= TICK_DEADLINE_MS) break
+      const result = await processQueueBatch(code, season, 1)
+      batch[code].processed += result.processed
+      batch[code].errors.push(...result.errors)
+      if (result.rateLimited) rateLimited = true
+      else if (result.processed === 0 && result.errors.length === 0) exhausted.add(code)
+    }
+  }
+
+  const summary: SyncTickResult = {}
+  for (const code of SYNC_COMPETITIONS) {
+    summary[code] =
+      bio[code].squad === null && bio[code].enqueue === null && bio[code].error
+        ? { error: bio[code].error! }
+        : { squad: bio[code].squad ?? { teams: 0, players: 0 }, enqueue: bio[code].enqueue ?? { enqueued: 0 }, batch: batch[code] }
+  }
   return summary
 }
