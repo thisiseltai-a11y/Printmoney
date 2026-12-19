@@ -357,8 +357,13 @@ export async function getLiveMatches(): Promise<{ rows: Match[]; error: string |
   return { rows, error }
 }
 
+// 20s (not the longer 5-10min windows used elsewhere in this file) so
+// LiveMatchView's client polling (app/matches/[id]/page.tsx) can surface a
+// goal within well under a minute of it happening, not just on its next
+// 60s tick. Still one real football-data.org request per match per 20s no
+// matter how many people are watching it — see app/api/matches/[id]/route.ts.
 export async function getMatch(id: number | string): Promise<{ match: Match | null; error: string | null }> {
-  const { data, error } = await fdFetch<Match>(`/matches/${id}`, 60)
+  const { data, error } = await fdFetch<Match>(`/matches/${id}`, 20)
   return { match: data, error }
 }
 

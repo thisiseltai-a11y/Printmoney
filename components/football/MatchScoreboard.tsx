@@ -1,8 +1,47 @@
+'use client'
+
 import Image from 'next/image'
 import Link from 'next/link'
+import { useEffect, useRef, useState } from 'react'
 import type { Match } from '@/lib/footballData'
 import { shortTeamName } from '@/lib/footballData'
 import { ordinal } from '@/lib/teamAnalytics'
+
+// Between polls (LiveMatchView refreshes every 60s) the raw match.minute
+// would otherwise sit frozen for up to a minute at a time. This ticks the
+// displayed minute up locally once per real minute, anchored to the last
+// confirmed server value — so it's always a bounded estimate from real
+// data, never a fabricated clock, and every poll snaps it back to truth.
+// It intentionally never ticks past the 45/90 boundary (where stoppage
+// time is a real, server-reported number we can't predict locally) or more
+// than a few minutes beyond the last known value, in case polling stalls.
+function useTickingMinute(minute: number | null | undefined, injuryTime: number | null | undefined, isPlaying: boolean) {
+  const anchor = useRef<{ minute: number; injuryTime: number; capturedAt: number } | null>(null)
+  const [display, setDisplay] = useState<{ minute: number; injuryTime: number } | null>(
+    typeof minute === 'number' ? { minute, injuryTime: injuryTime ?? 0 } : null
+  )
+
+  useEffect(() => {
+    anchor.current = typeof minute === 'number' ? { minute, injuryTime: injuryTime ?? 0, capturedAt: Date.now() } : null
+    setDisplay(typeof minute === 'number' ? { minute, injuryTime: injuryTime ?? 0 } : null)
+  }, [minute, injuryTime])
+
+  useEffect(() => {
+    if (!isPlaying) return
+    const tick = () => {
+      const a = anchor.current
+      if (!a) return
+      const elapsed = Math.min(Math.floor((Date.now() - a.capturedAt) / 60_000), 4)
+      const cap = a.minute <= 45 ? 45 : a.minute <= 90 ? 90 : a.minute + elapsed
+      setDisplay({ minute: Math.min(a.minute + elapsed, cap), injuryTime: a.injuryTime })
+    }
+    tick()
+    const id = setInterval(tick, 15_000)
+    return () => clearInterval(id)
+  }, [isPlaying])
+
+  return display
+}
 
 // Readable labels for the terminal statuses that aren't a normal finish —
 // shown plainly instead of the raw API status string (e.g. "SUSPENDED").
@@ -61,6 +100,7 @@ export default function MatchScoreboard({
   const isFinished = match.status === 'FINISHED'
   const otherStatusLabel = STATUS_LABELS[match.status] ?? null
   const hasScore = match.score.fullTime.home !== null
+  const tickingMinute = useTickingMinute(match.minute, match.injuryTime, isPlaying)
 
   return (
     <>
@@ -103,7 +143,7 @@ export default function MatchScoreboard({
                 </span>
                 <span className="text-live">
                   Live
-                  {typeof match.minute === 'number' ? ` · ${match.minute}${match.injuryTime ? `+${match.injuryTime}` : ''}'` : ''}
+                  {tickingMinute ? ` · ${tickingMinute.minute}${tickingMinute.injuryTime ? `+${tickingMinute.injuryTime}` : ''}'` : ''}
                 </span>
               </>
             ) : isHalftime ? (

@@ -7,7 +7,13 @@ import MatchTimeline, { eventKeys } from './MatchTimeline'
 import MatchLineups from './MatchLineups'
 import MatchTabs from './MatchTabs'
 
-const POLL_INTERVAL_MS = 60_000
+// Tight while the ball's actually rolling, so a goal shows up here well
+// under a minute after it happens — relaxed while waiting for kickoff or
+// during a pause, when nothing is likely to change. Matches getMatch()'s
+// 20s cache window (lib/footballData.ts), so this is always fetching data
+// that's actually new, never re-requesting something already cached.
+const LIVE_POLL_INTERVAL_MS = 20_000
+const IDLE_POLL_INTERVAL_MS = 60_000
 const HIGHLIGHT_DURATION_MS = 5_000
 
 export default function LiveMatchView({
@@ -34,7 +40,9 @@ export default function LiveMatchView({
   // real API usage. Stops entirely once the match reaches a terminal
   // status (nothing left to refresh); otherwise keeps polling through
   // SCHEDULED/TIMED too, so a page opened before kickoff still picks up
-  // the match going live without the viewer needing to reload.
+  // the match going live without the viewer needing to reload. Polls
+  // faster while IN_PLAY (see LIVE_POLL_INTERVAL_MS) so goals, cards and
+  // subs appear here on their own, without a manual refresh.
   useEffect(() => {
     if (TERMINAL_STATUSES.has(match.status)) return
     let cancelled = false
@@ -61,7 +69,7 @@ export default function LiveMatchView({
       }
     }
 
-    const interval = setInterval(poll, POLL_INTERVAL_MS)
+    const interval = setInterval(poll, match.status === 'IN_PLAY' ? LIVE_POLL_INTERVAL_MS : IDLE_POLL_INTERVAL_MS)
     return () => {
       cancelled = true
       clearInterval(interval)
