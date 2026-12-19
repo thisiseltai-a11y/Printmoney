@@ -2,7 +2,7 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import type { Match } from '@/lib/footballData'
 
-interface TimelineEvent {
+interface TimelineRow {
   minute: number
   isHome: boolean
   icon: string
@@ -18,57 +18,96 @@ function PlayerLink({ id, name }: { id?: number; name?: string }) {
   )
 }
 
-export default function MatchTimeline({ match }: { match: Match }) {
-  const events: TimelineEvent[] = []
+function goalSuffix(type: string | null): string {
+  if (type === 'OWN') return ' OG'
+  if (type === 'PENALTY') return ' pen'
+  return ''
+}
 
+export default function MatchTimeline({ match }: { match: Match }) {
+  // Goals are grouped by scorer — a player who's scored more than once shows
+  // on a single row with every minute listed (e.g. "Barnes 34', 51'"),
+  // sorted at their earliest goal's minute, instead of one row per goal.
+  const goalsByScorer = new Map<
+    string,
+    { isHome: boolean; scorerId?: number; name: string; minutes: { minute: number; type: string | null }[] }
+  >()
   for (const g of match.goals ?? []) {
-    if (g.minute === null) continue
-    events.push({
-      minute: g.minute,
-      isHome: g.team?.id === match.homeTeam.id,
-      icon: g.type === 'OWN' ? '⚽ OG' : g.type === 'PENALTY' ? '⚽ Pen' : '⚽',
-      label: <PlayerLink id={g.scorer?.id} name={g.scorer?.name} />,
+    if (g.minute === null || !g.scorer) continue
+    const key = g.scorer.id ? `id:${g.scorer.id}` : `name:${g.scorer.name}`
+    const existing = goalsByScorer.get(key)
+    if (existing) {
+      existing.minutes.push({ minute: g.minute, type: g.type })
+    } else {
+      goalsByScorer.set(key, {
+        isHome: g.team?.id === match.homeTeam.id,
+        scorerId: g.scorer.id,
+        name: g.scorer.name,
+        minutes: [{ minute: g.minute, type: g.type }],
+      })
+    }
+  }
+
+  const rows: TimelineRow[] = []
+  for (const scorer of Array.from(goalsByScorer.values())) {
+    const sortedMinutes = scorer.minutes.slice().sort((a, b) => a.minute - b.minute)
+    rows.push({
+      minute: sortedMinutes[0].minute,
+      isHome: scorer.isHome,
+      icon: '⚽',
+      label: (
+        <span>
+          <PlayerLink id={scorer.scorerId} name={scorer.name} />{' '}
+          {sortedMinutes.map((m) => `${m.minute}'${goalSuffix(m.type)}`).join(', ')}
+        </span>
+      ),
     })
   }
 
   for (const b of match.bookings ?? []) {
     if (b.minute === null) continue
-    events.push({
+    rows.push({
       minute: b.minute,
       isHome: b.team?.id === match.homeTeam.id,
       icon: b.card === 'RED_CARD' ? '🟥' : b.card === 'YELLOW_RED_CARD' ? '🟨🟥' : '🟨',
-      label: <PlayerLink id={b.player?.id} name={b.player?.name} />,
+      label: (
+        <span>
+          <PlayerLink id={b.player?.id} name={b.player?.name} /> {b.minute}&apos;
+        </span>
+      ),
     })
   }
 
   for (const s of match.substitutions ?? []) {
     if (s.minute === null) continue
-    events.push({
+    rows.push({
       minute: s.minute,
       isHome: s.team?.id === match.homeTeam.id,
       icon: '🔄',
       label: (
         <span>
           <PlayerLink id={s.playerIn?.id} name={s.playerIn?.name} /> on,{' '}
-          <PlayerLink id={s.playerOut?.id} name={s.playerOut?.name} /> off
+          <PlayerLink id={s.playerOut?.id} name={s.playerOut?.name} /> off {s.minute}&apos;
         </span>
       ),
     })
   }
 
-  events.sort((a, b) => a.minute - b.minute)
+  rows.sort((a, b) => a.minute - b.minute)
 
-  if (events.length === 0) {
+  if (rows.length === 0) {
     return <p className="py-6 text-center text-sm text-muted">No match events recorded yet.</p>
   }
 
   return (
     <ul className="space-y-2.5">
-      {events.map((e, i) => (
-        <li key={i} className={`flex items-center gap-2 text-sm ${e.isHome ? '' : 'flex-row-reverse text-right'}`}>
-          <span className="w-9 shrink-0 text-xs text-muted">{e.minute}&apos;</span>
-          <span>{e.icon}</span>
-          <span className="text-ink">{e.label}</span>
+      {rows.map((r, i) => (
+        <li key={i} className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-xs sm:text-sm">
+          <span className="min-w-0 text-left leading-snug text-ink">{r.isHome ? r.label : null}</span>
+          <span className="shrink-0 text-center" aria-hidden>
+            {r.icon}
+          </span>
+          <span className="min-w-0 text-left leading-snug text-ink">{!r.isHome ? r.label : null}</span>
         </li>
       ))}
     </ul>

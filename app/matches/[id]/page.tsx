@@ -1,9 +1,9 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { footballDataConfigured, getMatch, getTeamSeasonMatches, shortTeamName } from '@/lib/footballData'
+import { footballDataConfigured, getMatch, getTeamSeasonMatches, getTeamStanding, shortTeamName } from '@/lib/footballData'
 import { currentSeason } from '@/lib/footballDataSync'
-import { computeHomeAwaySplit, computeSeasonOverview, recentForm, buildHeadToHeadInsight } from '@/lib/teamAnalytics'
+import { computeHomeAwaySplit, computeSeasonOverview, recentForm, buildHeadToHeadInsight, ordinal } from '@/lib/teamAnalytics'
 import {
   ensurePredictionsForMatch,
   resolveMatchPredictions,
@@ -86,9 +86,11 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
     ? winnerPrediction.prediction.options.find((o) => o.id === winnerPrediction.userVoteOptionId)?.label ?? null
     : null
 
-  const [homeSeason, awaySeason] = await Promise.all([
+  const [homeSeason, awaySeason, homeStanding, awayStanding] = await Promise.all([
     getTeamSeasonMatches(match.homeTeam.id, season),
     getTeamSeasonMatches(match.awayTeam.id, season),
+    getTeamStanding(match.homeTeam.id),
+    getTeamStanding(match.awayTeam.id),
   ])
 
   let headToHead: { home: HeadToHeadTeam; away: HeadToHeadTeam } | null = null
@@ -142,12 +144,12 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
 
   const overviewContent = (
     <>
-      {isFinished && (
+      {hasEvents && (
         <section className="rounded-card border border-line bg-panel p-6">
           <h2 className="text-sm font-semibold text-ink">Match events</h2>
           <p className="mt-1 text-xs text-muted">
-            Goals, cards and substitutions. This data source doesn&apos;t provide possession or shot stats for any
-            match.
+            {isLive ? 'Live goals, cards and substitutions.' : 'Goals, cards and substitutions.'} This data source
+            doesn&apos;t provide possession or shot stats for any match.
           </p>
           <div className="mt-4">
             <MatchTimeline match={match} />
@@ -164,7 +166,7 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
         </section>
       )}
 
-      {!isFinished && !hasEvents && (
+      {!hasEvents && (
         <section className="rounded-card border border-line bg-panel p-6 text-center text-sm text-muted">
           Match details will appear here once the fixture is underway. Make your predictions in the meantime.
         </section>
@@ -215,7 +217,7 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       {match.competition && <p className="text-center text-sm text-muted">{match.competition.name}</p>}
       <div className="mt-4 flex items-center justify-center gap-3 rounded-card border border-line bg-panel p-4 sm:gap-6 sm:p-8">
-        <TeamHeader team={match.homeTeam} />
+        <TeamHeader team={match.homeTeam} position={homeStanding.standing?.row.position ?? null} />
 
         <div className="flex shrink-0 flex-col items-center">
           {hasScore ? (
@@ -232,7 +234,7 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
           </span>
         </div>
 
-        <TeamHeader team={match.awayTeam} />
+        <TeamHeader team={match.awayTeam} position={awayStanding.standing?.row.position ?? null} />
       </div>
 
       <div className="mt-6">
@@ -260,7 +262,17 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
   )
 }
 
-function TeamHeader({ team }: { team: { id: number; name: string; shortName?: string | null; crest: string | null } }) {
+function TeamHeader({
+  team,
+  position,
+}: {
+  team: { id: number; name: string; shortName?: string | null; crest: string | null }
+  // The team's current position in whichever of our 3 tracked competitions
+  // it's found in (see getTeamStanding) — null if the fetch failed or the
+  // team isn't in any of them (e.g. a lower-tier side, or a competition we
+  // don't track), in which case no badge is shown rather than a guess.
+  position?: number | null
+}) {
   return (
     <Link
       href={`/teams/${team.id}`}
@@ -274,6 +286,11 @@ function TeamHeader({ team }: { team: { id: number; name: string; shortName?: st
       <span className="line-clamp-2 text-center text-xs font-medium leading-snug text-ink sm:text-sm">
         {shortTeamName(team)}
       </span>
+      {position != null && (
+        <span className="rounded-full bg-raised px-2 py-0.5 text-[10px] font-semibold text-muted">
+          {ordinal(position)}
+        </span>
+      )}
     </Link>
   )
 }
