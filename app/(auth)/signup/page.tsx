@@ -11,13 +11,18 @@ export default function SignupPage({
   searchParams: { error?: string; check_email?: string; return?: string; vote?: string }
 }) {
   if (searchParams.check_email) {
+    const confirmCarry = new URLSearchParams()
+    if (searchParams.return) confirmCarry.set('return', searchParams.return)
+    if (searchParams.vote) confirmCarry.set('vote', searchParams.vote)
+    const confirmLoginHref = confirmCarry.toString() ? `/login?${confirmCarry.toString()}` : '/login'
     return (
       <div className="mx-auto flex max-w-sm flex-col px-6 py-16 text-center">
         <h1 className="font-grotesk text-2xl font-semibold text-ink">Check your email</h1>
         <p className="mt-3 text-sm text-muted">
-          We sent you a confirmation link. Click it, then come back and sign in.
+          We sent you a confirmation link. Click it, then come back and sign in
+          {searchParams.vote ? ' — your pick will be saved as soon as you do.' : '.'}
         </p>
-        <Link href="/login" className="mt-6 text-sm font-medium text-accent hover:underline">
+        <Link href={confirmLoginHref} className="mt-6 text-sm font-medium text-accent hover:underline">
           Back to sign in
         </Link>
       </div>

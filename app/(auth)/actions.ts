@@ -2,12 +2,27 @@
 
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
+import { cookies } from 'next/headers'
 import { authConfigured, createSupabaseServerClient } from '@/lib/supabase/server'
 import { getSupabase, dbConfigured } from '@/lib/supabase'
 import { castVote } from '@/lib/predictions'
 import { isValidUsername } from '@/lib/username'
 
 const NOT_CONFIGURED_MESSAGE = "Accounts aren't set up on this deployment yet."
+
+// Set by middleware.ts on first visit when a utm_* param is present; read
+// once here and never written back, so the cookie still reflects this
+// visitor's original first-touch source if they sign up again later.
+function readAttribution(): { source: string | null; medium: string | null; campaign: string | null } {
+  const raw = cookies().get('byt_attr')?.value
+  if (!raw) return { source: null, medium: null, campaign: null }
+  try {
+    const parsed = JSON.parse(raw)
+    return { source: parsed.source ?? null, medium: parsed.medium ?? null, campaign: parsed.campaign ?? null }
+  } catch {
+    return { source: null, medium: null, campaign: null }
+  }
+}
 
 // A guest's provisional Yes/No/etc. selection is carried through the
 // login/signup redirect as a "predictionId:optionId" query param + hidden
@@ -76,21 +91,35 @@ export async function signup(formData: FormData) {
 
   if (dbConfigured()) {
     const admin = getSupabase()
-    await admin.from('user_profiles').insert({ user_id: data.user.id, username })
+    const attribution = readAttribution()
+    await admin.from('user_profiles').insert({
+      user_id: data.user.id,
+      username,
+      signup_utm_source: attribution.source,
+      signup_utm_medium: attribution.medium,
+      signup_utm_campaign: attribution.campaign,
+    })
   }
 
   revalidatePath('/', 'layout')
   // If the Supabase project requires email confirmation, signUp succeeds
   // but returns no active session yet — send them to check their inbox
-  // instead of claiming they're logged in. A pending vote can only be
-  // written once there's an active session, so it isn't preserved across
-  // an email-confirmation step — a known, honest limitation rather than a
-  // guess at how confirmation redirects back into this app.
+  // instead of claiming they're logged in. A pending vote can't be written
+  // until there's an active session, so carry it (and the return path)
+  // forward into the check-email screen's own sign-in link — the existing
+  // login() action already re-applies a `vote` form field once a session
+  // exists (see above), so the pick is still honored on first sign-in
+  // after confirming, not silently dropped.
   if (data.session) {
     await applyPendingVote(formData, data.user.id)
     redirect(returnTo === '/' ? '/?new_signup=1' : returnTo)
   }
-  redirect('/signup?check_email=1')
+  const checkEmailParams = new URLSearchParams({ check_email: '1' })
+  const rawReturn = formData.get('return') as string | null
+  const rawVote = formData.get('vote') as string | null
+  if (rawReturn) checkEmailParams.set('return', rawReturn)
+  if (rawVote) checkEmailParams.set('vote', rawVote)
+  redirect(`/signup?${checkEmailParams.toString()}`)
 }
 
 export async function signOut() {

@@ -273,6 +273,15 @@ create table if not exists user_profiles (
 create index if not exists user_profiles_username_idx on user_profiles (lower(username));
 alter table user_profiles enable row level security;
 
+-- Ad-attribution, captured first-touch by middleware.ts into a short-lived
+-- cookie and written once at signup (app/(auth)/actions.ts) — null for any
+-- signup with no utm_* params (organic/direct), never guessed or backfilled.
+-- Needed to answer "which campaign brought this signup" once paid traffic
+-- starts; nothing else in the app reads these columns.
+alter table user_profiles add column if not exists signup_utm_source text;
+alter table user_profiles add column if not exists signup_utm_medium text;
+alter table user_profiles add column if not exists signup_utm_campaign text;
+
 -- A predictable question with a resolvable outcome. `category` covers the
 -- vision doc's four kinds (match-tied, player, season, trending topic).
 -- `resolution_mode` is honest about what football-data.org can and can't
