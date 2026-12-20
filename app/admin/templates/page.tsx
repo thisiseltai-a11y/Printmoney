@@ -18,7 +18,7 @@ export default async function AdminTemplatesPage({ searchParams }: { searchParam
       <p className="text-sm text-muted">
         Enable or disable each generation template, and tune how many candidates a run can publish and how high their
         relevance score must be. The daily schedule itself is a Vercel project setting, not something this page
-        changes — use &quot;Run now&quot; on the Overview tab for an out-of-schedule refresh.
+        changes — use &quot;Run now&quot; on the Overview tab for an out of schedule refresh.
       </p>
 
       <div className="space-y-3">

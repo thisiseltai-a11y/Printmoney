@@ -49,7 +49,7 @@ export default async function AdminPredictionsPage({
             <input name="competitionCode" placeholder="Competition code (optional, e.g. PL)" className="field-input" />
             <input name="closesAt" type="datetime-local" className="field-input" />
           </div>
-          <input name="options" required placeholder="Options, comma-separated — e.g. Yes, No" className="field-input" />
+          <input name="options" required placeholder="Options, comma separated — e.g. Yes, No" className="field-input" />
           <button type="submit" className="w-fit rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-bg hover:opacity-90">
             Create
           </button>

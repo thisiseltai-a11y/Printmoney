@@ -149,7 +149,7 @@ export default function MatchScoreboard({
             ) : isHalftime ? (
               <>
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-live" aria-hidden />
-                <span className="text-live">Half-time</span>
+                <span className="text-live">Half time</span>
               </>
             ) : isFinished ? (
               'Full time'

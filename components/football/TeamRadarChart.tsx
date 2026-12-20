@@ -25,7 +25,7 @@ export default function TeamRadarChart({ metrics }: { metrics: RadarMetrics }) {
         </ResponsiveContainer>
       </div>
       <p className="mt-1 text-center text-[11px] text-muted/70">
-        Attack/Defense are this team&apos;s goals-for/against ranked against its own competition this season — not an
+        Attack/Defense are this team&apos;s goals for/against ranked against its own competition this season — not an
         industry rating.
       </p>
     </div>

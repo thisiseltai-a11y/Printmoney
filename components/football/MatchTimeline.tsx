@@ -224,7 +224,7 @@ export default function MatchTimeline({ match, highlightedKeys }: { match: Match
     ascending.splice(firstSecondHalfIdx, 0, {
       kind: 'divider',
       key: 'divider:halftime',
-      label: ht && ht.home !== null && ht.away !== null ? `Half-time \u00b7 ${ht.home}\u2013${ht.away}` : 'Half-time',
+      label: ht && ht.home !== null && ht.away !== null ? `Half time \u00b7 ${ht.home}\u2013${ht.away}` : 'Half time',
     })
   }
   if (match.status === 'FINISHED') {
@@ -232,7 +232,7 @@ export default function MatchTimeline({ match, highlightedKeys }: { match: Match
     ascending.push({
       kind: 'divider',
       key: 'divider:fulltime',
-      label: ft.home !== null && ft.away !== null ? `Full-time \u00b7 ${ft.home}\u2013${ft.away}` : 'Full-time',
+      label: ft.home !== null && ft.away !== null ? `Full time \u00b7 ${ft.home}\u2013${ft.away}` : 'Full time',
     })
   }
 

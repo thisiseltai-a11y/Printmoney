@@ -87,7 +87,7 @@ export default async function MatchupPage({ searchParams }: { searchParams: { ho
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
       <h1 className="font-grotesk text-2xl font-semibold text-ink">Matchup tool</h1>
-      <p className="mt-1 text-sm text-muted">Compare any two teams&apos; season form head-to-head.</p>
+      <p className="mt-1 text-sm text-muted">Compare any two teams&apos; season form head to head.</p>
 
       <div className="mt-6">
         <Suspense fallback={null}>

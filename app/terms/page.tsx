@@ -15,10 +15,10 @@ export default function TermsPage() {
       <div className="mt-8 space-y-6 leading-relaxed">
         <Section title="The site">
           {SITE_NAME} is a free social sports entertainment platform — predictions, discussion, competition and fan
-          reputation. We show live scores, standings and fixtures sourced from third-party football data providers
+          reputation. We show live scores, standings and fixtures sourced from third party football data providers
           (currently football-data.org). We don&apos;t guarantee the accuracy or timeliness of any score, stat, or
           fixture shown — always check an official source before relying on it. {SITE_NAME} is not a sportsbook or
-          betting service, involves no real-money wagering, and offers no guaranteed financial returns.
+          betting service, involves no real money wagering, and offers no guaranteed financial returns.
         </Section>
         <Section title="Accounts">
           Creating an account is optional for browsing scores and standings. If you sign up, you&apos;re

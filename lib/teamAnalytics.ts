@@ -357,7 +357,7 @@ export function buildHeadToHeadInsight(params: {
       else if (result === 'L') l++
     }
     lines.push({
-      label: 'Head-to-head this season',
+      label: 'Head to head this season',
       value: `${homeLabel} ${w}W ${d}D ${l}L vs ${awayLabel} (${headToHeadMatches.length} meeting${headToHeadMatches.length === 1 ? '' : 's'})`,
     })
   }

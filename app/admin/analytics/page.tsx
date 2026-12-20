@@ -142,7 +142,7 @@ export default async function AdminAnalyticsPage({
           <StatTile label="Returning users" value={overview.returningUsers.toLocaleString()} />
           <StatTile label="Predictions submitted" value={overview.totalPredictions.toLocaleString()} />
           <StatTile label="Registration conversion" value={fmtPct(overview.registrationConversionRate)} />
-          <StatTile label="First-prediction completion" value={fmtPct(overview.firstPredictionCompletionRate)} />
+          <StatTile label="First prediction completion" value={fmtPct(overview.firstPredictionCompletionRate)} />
           <StatTile label="Avg. session duration" value={fmtDuration(overview.avgSessionDurationSeconds)} />
         </div>
         <div className="mt-3 grid gap-4 sm:grid-cols-3">
