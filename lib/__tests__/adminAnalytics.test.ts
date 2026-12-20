@@ -19,6 +19,16 @@ describe('resolveRange', () => {
     expect(from.getUTCMinutes()).toBe(0)
   })
 
+  it('yesterday spans the full prior UTC day', () => {
+    const { from, to } = resolveRange('yesterday')
+    expect(from.getUTCHours()).toBe(0)
+    expect(from.getUTCMinutes()).toBe(0)
+    expect((to.getTime() - from.getTime()) / 86_400_000).toBeCloseTo(1, 5)
+    const todayStart = new Date()
+    todayStart.setUTCHours(0, 0, 0, 0)
+    expect(to.getTime()).toBe(todayStart.getTime())
+  })
+
   it('all spans from the epoch', () => {
     const { from } = resolveRange('all')
     expect(from.getTime()).toBe(0)

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useOptimistic, useState, useTransition } from 'react'
 import { submitVote } from '@/app/predictions/actions'
+import { sendTrackingBeacon } from '@/lib/trackClient'
 
 export interface VoteOption {
   id: number
@@ -39,6 +40,7 @@ export default function VoteButtons({
 
   function pick(optionId: number) {
     setError(null)
+    sendTrackingBeacon({ type: 'prediction_selected', path })
     if (!isAuthenticated) {
       // Guest selection is provisional — nothing is written until they
       // actually authenticate (see app/(auth)/actions.ts's applyPendingVote).

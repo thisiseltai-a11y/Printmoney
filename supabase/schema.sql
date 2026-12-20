@@ -765,7 +765,7 @@ create table if not exists analytics_events (
   id bigint generated always as identity primary key,
   visitor_id text not null,
   user_id uuid references auth.users (id) on delete set null,
-  event_type text not null check (event_type in ('page_view', 'signup_completed')),
+  event_type text not null check (event_type in ('page_view', 'signup_completed', 'prediction_selected', 'engagement')),
   path text,
   referrer_host text,
   utm_source text,
@@ -773,12 +773,41 @@ create table if not exists analytics_events (
   utm_campaign text,
   device_type text check (device_type in ('mobile', 'desktop')),
   country text,
+  -- Nullable, set only on 'engagement' rows — active-attention seconds
+  -- measured client-side (components/EngagementTracker.tsx), clamped to
+  -- [0, 14400] (4h) server-side in app/api/track/route.ts.
+  engaged_seconds integer check (engaged_seconds is null or (engaged_seconds >= 0 and engaged_seconds <= 14400)),
+  -- Tagging, not dropping: both stay NULL for every row recorded before
+  -- this distinction existed, which every query below treats as "neither"
+  -- so historical totals are preserved rather than silently reclassified.
+  -- is_admin = lib/admin.ts's isAdminEmail on the signed-in user, always
+  -- excluded from customer-facing metrics. is_internal = the admin's own
+  -- opt-in byt_internal cookie (lib/admin.ts's isInternalTraffic) — a
+  -- second, optional exclusion the dashboard's include/exclude toggle
+  -- controls, for QA/testing from a non-admin account or while logged out.
+  is_admin boolean,
+  is_internal boolean,
   created_at timestamptz not null default now()
 );
+-- Additive columns for a table that may already exist in production from
+-- the previous (pre-tagging) version of this schema.
+alter table analytics_events add column if not exists engaged_seconds integer;
+alter table analytics_events add column if not exists is_admin boolean;
+alter table analytics_events add column if not exists is_internal boolean;
+alter table analytics_events drop constraint if exists analytics_events_engaged_seconds_check;
+alter table analytics_events add constraint analytics_events_engaged_seconds_check
+  check (engaged_seconds is null or (engaged_seconds >= 0 and engaged_seconds <= 14400));
+alter table analytics_events drop constraint if exists analytics_events_event_type_check;
+alter table analytics_events add constraint analytics_events_event_type_check
+  check (event_type in ('page_view', 'signup_completed', 'prediction_selected', 'engagement'));
 create index if not exists analytics_events_created_idx on analytics_events (created_at);
 create index if not exists analytics_events_visitor_idx on analytics_events (visitor_id, created_at);
 create index if not exists analytics_events_user_idx on analytics_events (user_id, created_at);
 create index if not exists analytics_events_type_idx on analytics_events (event_type, created_at);
+-- Speeds up the common "customer traffic only" filter every read-side
+-- function below applies by default.
+create index if not exists analytics_events_customer_idx on analytics_events (created_at)
+  where coalesce(is_admin, false) = false and coalesce(is_internal, false) = false;
 alter table analytics_events enable row level security;
 
 -- Sessionizes page_view events at read time instead of maintaining a
@@ -788,7 +817,8 @@ alter table analytics_events enable row level security;
 -- Keyed by visitor_id (not user_id) so a session spans anonymous browsing
 -- before a signup too; lib/adminAnalytics.ts groups by user_id separately
 -- where it needs "did this specific registered user return."
-create or replace function sessionize_analytics(p_from timestamptz, p_to timestamptz)
+drop function if exists sessionize_analytics(timestamptz, timestamptz);
+create or replace function sessionize_analytics(p_from timestamptz, p_to timestamptz, p_include_internal boolean default false)
 returns table (visitor_id text, session_start timestamptz, session_end timestamptz) as $$
   with ordered as (
     select
@@ -797,6 +827,8 @@ returns table (visitor_id text, session_start timestamptz, session_end timestamp
       lag(e.created_at) over (partition by e.visitor_id order by e.created_at) as prev_at
     from analytics_events e
     where e.event_type = 'page_view' and e.created_at >= p_from and e.created_at < p_to
+      and coalesce(e.is_admin, false) = false
+      and (p_include_internal or coalesce(e.is_internal, false) = false)
   ),
   marked as (
     select
@@ -821,29 +853,60 @@ $$ language sql stable;
 -- row counts, not a DISTINCT count, so this one needs a real query. Kept
 -- separate from sessionize_analytics() above since most callers just need
 -- the number, not the per-session rows.
-create or replace function analytics_unique_visitors(p_from timestamptz, p_to timestamptz)
+drop function if exists analytics_unique_visitors(timestamptz, timestamptz);
+create or replace function analytics_unique_visitors(p_from timestamptz, p_to timestamptz, p_include_internal boolean default false)
 returns integer as $$
   select count(distinct visitor_id)::integer
   from analytics_events
-  where created_at >= p_from and created_at < p_to;
+  where created_at >= p_from and created_at < p_to
+    and coalesce(is_admin, false) = false
+    and (p_include_internal or coalesce(is_internal, false) = false);
+$$ language sql stable;
+
+-- Total page_view rows (not distinct visitors) in range — satisfies
+-- "distinguish unique visitors, sessions and pageviews."
+create or replace function analytics_pageview_count(p_from timestamptz, p_to timestamptz, p_include_internal boolean default false)
+returns integer as $$
+  select count(*)::integer
+  from analytics_events
+  where event_type = 'page_view' and created_at >= p_from and created_at < p_to
+    and coalesce(is_admin, false) = false
+    and (p_include_internal or coalesce(is_internal, false) = false);
 $$ language sql stable;
 
 -- Distinct visitors who hit any path under one of the given prefixes in
 -- range — backs the conversion funnel's "prediction viewed" (prefixes
 -- '/matches/' and '/predictions/') and "registration started" ('/signup')
 -- steps without a dedicated query for each.
-create or replace function analytics_path_visitors(p_from timestamptz, p_to timestamptz, p_path_prefixes text[])
+drop function if exists analytics_path_visitors(timestamptz, timestamptz, text[]);
+create or replace function analytics_path_visitors(p_from timestamptz, p_to timestamptz, p_path_prefixes text[], p_include_internal boolean default false)
 returns integer as $$
   select count(distinct visitor_id)::integer
   from analytics_events
   where event_type = 'page_view' and created_at >= p_from and created_at < p_to
-    and exists (select 1 from unnest(p_path_prefixes) prefix where path like prefix || '%');
+    and exists (select 1 from unnest(p_path_prefixes) prefix where path like prefix || '%')
+    and coalesce(is_admin, false) = false
+    and (p_include_internal or coalesce(is_internal, false) = false);
+$$ language sql stable;
+
+-- Distinct visitors who fired a given event_type in range — backs the
+-- conversion funnel's "Prediction selected" step (event_type =
+-- 'prediction_selected', fired by components/predictions/VoteButtons.tsx
+-- on every vote-button tap, guest or authenticated).
+create or replace function analytics_event_type_visitors(p_from timestamptz, p_to timestamptz, p_event_type text, p_include_internal boolean default false)
+returns integer as $$
+  select count(distinct visitor_id)::integer
+  from analytics_events
+  where event_type = p_event_type and created_at >= p_from and created_at < p_to
+    and coalesce(is_admin, false) = false
+    and (p_include_internal or coalesce(is_internal, false) = false);
 $$ language sql stable;
 
 -- One day-bucketed visitor/pageview series for the admin dashboard's chart
 -- — weekly/monthly views are just this same series re-bucketed in JS
 -- (lib/adminAnalytics.ts), so there's only one query to keep efficient.
-create or replace function daily_visitor_counts(p_from timestamptz, p_to timestamptz)
+drop function if exists daily_visitor_counts(timestamptz, timestamptz);
+create or replace function daily_visitor_counts(p_from timestamptz, p_to timestamptz, p_include_internal boolean default false)
 returns table (day date, visitors integer, pageviews integer) as $$
   select
     date_trunc('day', created_at)::date as day,
@@ -851,8 +914,43 @@ returns table (day date, visitors integer, pageviews integer) as $$
     count(*)::integer as pageviews
   from analytics_events
   where event_type = 'page_view' and created_at >= p_from and created_at < p_to
+    and coalesce(is_admin, false) = false
+    and (p_include_internal or coalesce(is_internal, false) = false)
   group by 1
   order by 1;
+$$ language sql stable;
+
+-- Per-session active-engagement seconds — joins engagement pings
+-- (event_type = 'engagement', components/EngagementTracker.tsx) back onto
+-- the sessions sessionize_analytics() already computes. A small 2-minute
+-- buffer on the session end covers the engagement beacon's final flush
+-- landing slightly after the session's last page view. Powers
+-- "avgEngagedSecondsPerSession" — a true active-attention measure,
+-- distinct from the old gap-based "session duration" (which only measured
+-- time between first/last page view and so undercounted a single-page,
+-- long-dwell session).
+create or replace function session_engagement(p_from timestamptz, p_to timestamptz, p_include_internal boolean default false)
+returns table (visitor_id text, session_start timestamptz, session_end timestamptz, engaged_seconds numeric) as $$
+  with sessions as (
+    select * from sessionize_analytics(p_from, p_to, p_include_internal)
+  ),
+  engagement as (
+    select visitor_id, created_at, engaged_seconds as secs
+    from analytics_events
+    where event_type = 'engagement' and created_at >= p_from and created_at < p_to + interval '10 minutes'
+      and coalesce(is_admin, false) = false
+      and (p_include_internal or coalesce(is_internal, false) = false)
+  )
+  select
+    s.visitor_id,
+    s.session_start,
+    s.session_end,
+    coalesce(sum(e.secs) filter (
+      where e.created_at >= s.session_start and e.created_at <= s.session_end + interval '2 minutes'
+    ), 0) as engaged_seconds
+  from sessions s
+  left join engagement e on e.visitor_id = s.visitor_id
+  group by s.visitor_id, s.session_start, s.session_end;
 $$ language sql stable;
 
 -- Top-15 breakdown for one dimension at a time (referrer host, UTM source/
@@ -862,7 +960,8 @@ $$ language sql stable;
 -- itself; p_from/p_to/the literal fallback are interpolated with %L
 -- (Postgres-escaped), not string-pasted. Called only from server code
 -- (lib/adminAnalytics.ts), never with client input.
-create or replace function analytics_breakdown(p_from timestamptz, p_to timestamptz, p_dimension text)
+drop function if exists analytics_breakdown(timestamptz, timestamptz, text);
+create or replace function analytics_breakdown(p_from timestamptz, p_to timestamptz, p_dimension text, p_include_internal boolean default false)
 returns table (value text, count integer) as $$
 declare
   v_column text;
@@ -883,8 +982,10 @@ begin
     'select coalesce(%I, %L)::text as value, count(*)::integer as count
      from analytics_events
      where event_type = %L and created_at >= %L and created_at < %L
+       and coalesce(is_admin, false) = false
+       and (%L::boolean or coalesce(is_internal, false) = false)
      group by 1 order by 2 desc limit 15',
-    v_column, 'direct / unknown', 'page_view', p_from, p_to
+    v_column, 'direct / unknown', 'page_view', p_from, p_to, p_include_internal
   );
 end;
 $$ language plpgsql stable;
@@ -896,20 +997,31 @@ $$ language plpgsql stable;
 -- was tracked at all on exactly calendar day signup+N. Activity sources are
 -- unioned so a user counts as retained from any kind of real activity, not
 -- just a page view.
-create or replace function retention_cohort(p_from timestamptz, p_to timestamptz, p_day_offset integer)
+drop function if exists retention_cohort(timestamptz, timestamptz, integer);
+create or replace function retention_cohort(
+  p_from timestamptz,
+  p_to timestamptz,
+  p_day_offset integer,
+  p_exclude_user_ids uuid[] default '{}',
+  p_include_internal boolean default false
+)
 returns table (cohort_size integer, retained integer) as $$
   with cohort as (
     select user_id, created_at as signup_at
     from user_profiles
     where created_at >= p_from and created_at < p_to
       and created_at <= now() - (p_day_offset || ' days')::interval
+      and not (user_id = any(p_exclude_user_ids))
   ),
   activity as (
-    select user_id, created_at from analytics_events where user_id is not null
+    select user_id, created_at from analytics_events
+    where user_id is not null
+      and coalesce(is_admin, false) = false
+      and (p_include_internal or coalesce(is_internal, false) = false)
     union all
-    select user_id, created_at from prediction_votes
+    select user_id, created_at from prediction_votes where not (user_id = any(p_exclude_user_ids))
     union all
-    select user_id, created_at from chat_messages
+    select user_id, created_at from chat_messages where not (user_id = any(p_exclude_user_ids))
   )
   select
     (select count(*) from cohort)::integer as cohort_size,

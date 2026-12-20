@@ -21,6 +21,24 @@ export function isAdminEmail(email: string | null | undefined): boolean {
   return adminEmails().has(email.toLowerCase())
 }
 
+// Marks a specific browser as the site owner's own device — set once via
+// the toggle on /admin/analytics (app/admin/actions.ts's
+// setInternalTrafficCookie), independent of whether that browser is
+// currently signed in. This is what lets "my devices, including when
+// browsing while logged out" be excluded: an admin session already implies
+// internal, but a logged-out tab on the same browser has no session to
+// check, so it needs its own persistent marker.
+export const INTERNAL_TRAFFIC_COOKIE = 'byt_internal'
+
+// Shared by app/api/track/route.ts and app/(auth)/actions.ts so both tag
+// analytics_events rows with the same two signals the same way: true when
+// the request came from a signed-in admin account, or from a browser this
+// cookie has marked as internal (which includes every admin session, since
+// the toggle only works for an admin to set in the first place).
+export function isInternalTraffic(internalCookieValue: string | undefined, email: string | null | undefined): boolean {
+  return isAdminEmail(email) || internalCookieValue === '1'
+}
+
 // Resolves the signed-in user only if they're an admin — the one check
 // every admin page/server action should call before doing anything else.
 export async function requireAdmin(): Promise<User | null> {

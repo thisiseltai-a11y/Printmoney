@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
+import { sendTrackingBeacon } from '@/lib/trackClient'
 
 // Fires a first-party pageview ping to /api/track on every real route
 // change, for the admin-only analytics dashboard (see lib/adminAnalytics.ts).
@@ -18,21 +19,7 @@ export default function AnalyticsBeacon() {
     if (lastSent.current === pathname) return
     lastSent.current = pathname
 
-    try {
-      const payload = JSON.stringify({ path: pathname, referrer: document.referrer || null })
-      if (typeof navigator !== 'undefined' && navigator.sendBeacon) {
-        navigator.sendBeacon('/api/track', new Blob([payload], { type: 'application/json' }))
-      } else {
-        fetch('/api/track', {
-          method: 'POST',
-          body: payload,
-          keepalive: true,
-          headers: { 'Content-Type': 'application/json' },
-        }).catch(() => {})
-      }
-    } catch {
-      // best-effort — never let a tracking failure surface to the user
-    }
+    sendTrackingBeacon({ type: 'page_view', path: pathname, referrer: document.referrer || null })
   }, [pathname])
 
   return null

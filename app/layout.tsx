@@ -6,6 +6,7 @@ import AppShell from '@/components/layout/AppShell'
 import MetaPixel from '@/components/MetaPixel'
 import ConversionTracker from '@/components/ConversionTracker'
 import AnalyticsBeacon from '@/components/AnalyticsBeacon'
+import EngagementTracker from '@/components/EngagementTracker'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { getUsername } from '@/lib/userProfiles'
 import { currentSeason } from '@/lib/footballDataSync'
@@ -63,6 +64,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Analytics />
         <MetaPixel />
         <AnalyticsBeacon />
+        <EngagementTracker />
         <Suspense fallback={null}>
           <ConversionTracker />
         </Suspense>

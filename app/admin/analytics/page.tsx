@@ -1,5 +1,10 @@
+import { cookies } from 'next/headers'
+import { getSupabase, dbConfigured } from '@/lib/supabase'
+import { INTERNAL_TRAFFIC_COOKIE } from '@/lib/admin'
+import { setInternalTrafficCookie } from '@/app/admin/actions'
 import {
   resolveRange,
+  getAdminUserIds,
   getOverviewMetrics,
   getDailyVisitorSeries,
   bucketWeekly,
@@ -14,8 +19,16 @@ import VisitorChart from './VisitorChart'
 
 export const dynamic = 'force-dynamic'
 
+// The date internal-traffic tagging (is_admin/is_internal on
+// analytics_events) shipped — every event before this can't be reliably
+// classified either way, so every query below treats it as neither admin
+// nor internal (included in every total) rather than silently dropping
+// or reclassifying it. See lib/adminAnalytics.ts's top-of-file note.
+const INTERNAL_TAGGING_SINCE = '2026-12-20'
+
 const RANGE_PRESETS: { key: RangeKey; label: string }[] = [
   { key: 'today', label: 'Today' },
+  { key: 'yesterday', label: 'Yesterday' },
   { key: '7d', label: 'Last 7 days' },
   { key: '30d', label: 'Last 30 days' },
   { key: '90d', label: 'Last 90 days' },
@@ -33,11 +46,12 @@ function fmtDuration(seconds: number | null): string {
   return `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`
 }
 
-function StatTile({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+function StatTile({ label, value, sub, accent }: { label: string; value: string; sub?: string; accent?: boolean }) {
   return (
     <div className="rounded-card border border-line bg-panel p-4">
       <p className="text-xs font-medium uppercase tracking-wide text-muted/70">{label}</p>
       <p className={`mt-1 font-grotesk text-2xl font-semibold ${accent ? 'text-accent' : 'text-ink'}`}>{value}</p>
+      {sub && <p className="mt-0.5 text-xs text-muted/70">{sub}</p>}
     </div>
   )
 }
@@ -65,25 +79,29 @@ function BreakdownList({ title, rows }: { title: string; rows: { value: string; 
 export default async function AdminAnalyticsPage({
   searchParams,
 }: {
-  searchParams: { range?: string; from?: string; to?: string; bucket?: string }
+  searchParams: { range?: string; from?: string; to?: string; bucket?: string; internal?: string }
 }) {
   const activeRange = (searchParams.range as RangeKey | undefined) ?? '30d'
   const range = resolveRange(activeRange, searchParams.from, searchParams.to)
   const bucket = searchParams.bucket === 'weekly' ? 'weekly' : searchParams.bucket === 'monthly' ? 'monthly' : 'daily'
+  const includeInternal = searchParams.internal === '1'
+  const deviceMarkedInternal = cookies().get(INTERNAL_TRAFFIC_COOKIE)?.value === '1'
+
+  const adminUserIds = dbConfigured() ? await getAdminUserIds(getSupabase()) : []
 
   const [overview, dailySeries, referrers, utmSources, utmCampaigns, devices, countries, paths, funnel, engagement, users] =
     await Promise.all([
-      getOverviewMetrics(range),
-      getDailyVisitorSeries(range),
-      getBreakdown(range, 'referrer'),
-      getBreakdown(range, 'utm_source'),
-      getBreakdown(range, 'utm_campaign'),
-      getBreakdown(range, 'device'),
-      getBreakdown(range, 'country'),
-      getBreakdown(range, 'path'),
-      getConversionFunnel(range),
-      getEngagementMetrics(range),
-      getRegisteredUserActivity(50),
+      getOverviewMetrics(range, adminUserIds, includeInternal),
+      getDailyVisitorSeries(range, includeInternal),
+      getBreakdown(range, 'referrer', includeInternal),
+      getBreakdown(range, 'utm_source', includeInternal),
+      getBreakdown(range, 'utm_campaign', includeInternal),
+      getBreakdown(range, 'device', includeInternal),
+      getBreakdown(range, 'country', includeInternal),
+      getBreakdown(range, 'path', includeInternal),
+      getConversionFunnel(range, adminUserIds, includeInternal),
+      getEngagementMetrics(range, adminUserIds, includeInternal),
+      getRegisteredUserActivity(adminUserIds, 50),
     ])
 
   const chartSeries = bucket === 'weekly' ? bucketWeekly(dailySeries) : bucket === 'monthly' ? bucketMonthly(dailySeries) : dailySeries
@@ -95,6 +113,7 @@ export default async function AdminAnalyticsPage({
     if (searchParams.from) params.set('from', searchParams.from)
     if (searchParams.to) params.set('to', searchParams.to)
     if (bucket !== 'daily') params.set('bucket', bucket)
+    if (includeInternal) params.set('internal', '1')
     Object.entries(overrides).forEach(([k, v]) => {
       if (v === undefined) params.delete(k)
       else params.set(k, v)
@@ -104,46 +123,89 @@ export default async function AdminAnalyticsPage({
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-wrap items-center gap-2">
-        {RANGE_PRESETS.map((p) => (
+      <div className="rounded-card border border-line bg-panel p-3 text-xs text-muted">
+        Admin/internal tagging on visitor traffic started {new Date(INTERNAL_TAGGING_SINCE).toLocaleDateString()}. Events
+        recorded before that date can&apos;t be reliably classified as internal or external, so they&apos;re always
+        included in every total below regardless of the toggle — only events on or after that date can actually be
+        excluded.
+      </div>
+
+      <section className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {RANGE_PRESETS.map((p) => (
+            <a
+              key={p.key}
+              href={baseParams({ range: p.key, from: undefined, to: undefined })}
+              className={`rounded-sm border px-3 py-1.5 text-xs font-medium ${
+                activeRange === p.key ? 'border-accent/50 bg-accent/10 text-accent' : 'border-line text-muted hover:text-ink'
+              }`}
+            >
+              {p.label}
+            </a>
+          ))}
+          <form action="/admin/analytics" className="flex items-center gap-2 text-xs">
+            <input type="hidden" name="range" value="custom" />
+            {includeInternal && <input type="hidden" name="internal" value="1" />}
+            <input type="date" name="from" defaultValue={searchParams.from ?? ''} className="field-input py-1 text-xs" />
+            <span className="text-muted">to</span>
+            <input type="date" name="to" defaultValue={searchParams.to ?? ''} className="field-input py-1 text-xs" />
+            <button
+              type="submit"
+              className={`rounded-sm border px-3 py-1.5 font-medium ${
+                activeRange === 'custom' ? 'border-accent/50 bg-accent/10 text-accent' : 'border-line text-muted hover:text-ink'
+              }`}
+            >
+              Custom
+            </button>
+          </form>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
           <a
-            key={p.key}
-            href={baseParams({ range: p.key, from: undefined, to: undefined })}
+            href={baseParams({ internal: includeInternal ? undefined : '1' })}
             className={`rounded-sm border px-3 py-1.5 text-xs font-medium ${
-              activeRange === p.key ? 'border-accent/50 bg-accent/10 text-accent' : 'border-line text-muted hover:text-ink'
+              includeInternal ? 'border-accent/50 bg-accent/10 text-accent' : 'border-line text-muted hover:text-ink'
             }`}
           >
-            {p.label}
+            {includeInternal ? 'Including internal traffic' : 'Excluding internal traffic'}
           </a>
-        ))}
-        <form action="/admin/analytics" className="flex items-center gap-2 text-xs">
-          <input type="hidden" name="range" value="custom" />
-          <input type="date" name="from" defaultValue={searchParams.from ?? ''} className="field-input py-1 text-xs" />
-          <span className="text-muted">to</span>
-          <input type="date" name="to" defaultValue={searchParams.to ?? ''} className="field-input py-1 text-xs" />
-          <button
-            type="submit"
-            className={`rounded-sm border px-3 py-1.5 font-medium ${
-              activeRange === 'custom' ? 'border-accent/50 bg-accent/10 text-accent' : 'border-line text-muted hover:text-ink'
-            }`}
-          >
-            Custom
-          </button>
-        </form>
+          <form action={setInternalTrafficCookie}>
+            <input type="hidden" name="enabled" value={deviceMarkedInternal ? 'false' : 'true'} />
+            <input type="hidden" name="returnTo" value={baseParams({})} />
+            <button
+              type="submit"
+              className={`rounded-sm border px-3 py-1.5 text-xs font-medium ${
+                deviceMarkedInternal ? 'border-accent/50 bg-accent/10 text-accent' : 'border-line text-muted hover:text-ink'
+              }`}
+            >
+              {deviceMarkedInternal ? 'This device is marked internal' : 'Mark this device internal'}
+            </button>
+          </form>
+        </div>
       </section>
 
       <section>
         <h2 className="font-grotesk text-base font-semibold text-ink">Overview</h2>
         <div className="mt-3 grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
           <StatTile label="Unique visitors" value={overview.uniqueVisitors.toLocaleString()} />
+          <StatTile label="Total pageviews" value={overview.totalPageviews.toLocaleString()} />
+          <StatTile label="Total sessions" value={overview.totalSessions.toLocaleString()} />
           <StatTile label="Active now" value={overview.activeNow.toLocaleString()} accent />
           <StatTile label="Total registered users" value={overview.totalRegisteredUsers.toLocaleString()} />
           <StatTile label="New registrations" value={overview.newRegistrations.toLocaleString()} />
           <StatTile label="Returning users" value={overview.returningUsers.toLocaleString()} />
           <StatTile label="Predictions submitted" value={overview.totalPredictions.toLocaleString()} />
-          <StatTile label="Registration conversion" value={fmtPct(overview.registrationConversionRate)} />
-          <StatTile label="First prediction completion" value={fmtPct(overview.firstPredictionCompletionRate)} />
-          <StatTile label="Avg. session duration" value={fmtDuration(overview.avgSessionDurationSeconds)} />
+          <StatTile
+            label="Registration conversion"
+            value={fmtPct(overview.registrationConversionRate)}
+            sub={`${overview.newRegistrations.toLocaleString()} of ${overview.uniqueVisitors.toLocaleString()} visitors`}
+          />
+          <StatTile
+            label="First prediction completion"
+            value={fmtPct(overview.firstPredictionCompletionRate)}
+            sub={`${overview.firstPredictionVoters.toLocaleString()} of ${overview.newRegistrations.toLocaleString()} new users`}
+          />
+          <StatTile label="Avg. active engagement / session" value={fmtDuration(overview.avgEngagedSecondsPerSession)} />
         </div>
         <div className="mt-3 grid gap-4 sm:grid-cols-3">
           <StatTile
@@ -227,7 +289,7 @@ export default async function AdminAnalyticsPage({
 
       <section className="rounded-card border border-line bg-panel p-5">
         <h2 className="font-grotesk text-base font-semibold text-ink">Registered users</h2>
-        <p className="text-xs text-muted/70">Most recent 50 accounts — not affected by the date range above.</p>
+        <p className="text-xs text-muted/70">Most recent 50 accounts (excluding admins) — not affected by the date range above.</p>
         {users.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted">No registered users yet.</p>
         ) : (

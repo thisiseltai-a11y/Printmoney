@@ -8,6 +8,11 @@ import { getSupabase, dbConfigured } from '@/lib/supabase'
 import { castVote } from '@/lib/predictions'
 import { isValidUsername } from '@/lib/username'
 import { SITE_URL } from '@/config/site'
+import { isAdminEmail, isInternalTraffic, INTERNAL_TRAFFIC_COOKIE } from '@/lib/admin'
+
+function isProductionTraffic(): boolean {
+  return process.env.VERCEL_ENV ? process.env.VERCEL_ENV === 'production' : process.env.NODE_ENV === 'production'
+}
 
 const NOT_CONFIGURED_MESSAGE = "Accounts aren't set up on this deployment yet."
 
@@ -55,11 +60,12 @@ async function applyPendingVote(formData: FormData, userId: string) {
 // conversion is captured even if the client never got to run JS (blocked,
 // slow connection, etc.). Best-effort: a failure here must never stop a
 // signup from completing.
-async function recordSignupEvent(userId: string) {
-  if (!dbConfigured()) return
+async function recordSignupEvent(userId: string, email: string | null) {
+  if (!dbConfigured() || !isProductionTraffic()) return
   const visitorId = cookies().get('byt_vid')?.value
   if (!visitorId) return
   const attribution = readAttribution()
+  const internalCookie = cookies().get(INTERNAL_TRAFFIC_COOKIE)?.value
   try {
     const admin = getSupabase()
     await admin.from('analytics_events').insert({
@@ -69,6 +75,8 @@ async function recordSignupEvent(userId: string) {
       utm_source: attribution.source,
       utm_medium: attribution.medium,
       utm_campaign: attribution.campaign,
+      is_admin: isAdminEmail(email),
+      is_internal: isInternalTraffic(internalCookie, email),
     })
   } catch {
     // best-effort — see comment above
@@ -154,7 +162,7 @@ export async function completeProfile(formData: FormData) {
   if (dbConfigured()) {
     const avatarUrl = (user.user_metadata?.avatar_url as string | undefined) || null
     await insertUserProfile(user.id, username, avatarUrl)
-    await recordSignupEvent(user.id)
+    await recordSignupEvent(user.id, user.email ?? null)
   }
 
   await applyPendingVote(formData, user.id)
@@ -213,7 +221,7 @@ export async function signup(formData: FormData) {
   if (dbConfigured()) {
     await insertUserProfile(data.user.id, username, null)
   }
-  await recordSignupEvent(data.user.id)
+  await recordSignupEvent(data.user.id, data.user.email ?? null)
 
   revalidatePath('/', 'layout')
   // If the Supabase project requires email confirmation, signUp succeeds
