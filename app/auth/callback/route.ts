@@ -29,6 +29,16 @@ export async function GET(request: NextRequest) {
   const returnTo = safeReturnPath(searchParams.get('return'))
   const vote = searchParams.get('vote')
 
+  // Supabase redirects here with these instead of `code` when it rejects
+  // the sign-in itself — e.g. this email already has an account under a
+  // different provider that isn't eligible for automatic linking. Surface
+  // its own message rather than a generic one, since it's usually already
+  // specific enough to act on (sign in with the original method instead).
+  const oauthError = searchParams.get('error_description') || searchParams.get('error')
+  if (oauthError) {
+    return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent(oauthError)}`)
+  }
+
   if (!code) {
     return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent('Google sign-in failed.')}`)
   }
@@ -47,7 +57,7 @@ export async function GET(request: NextRequest) {
 
   const { data, error } = await supabase.auth.exchangeCodeForSession(code)
   if (error || !data.user) {
-    return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent('Google sign-in failed.')}`)
+    return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent(error?.message || 'Google sign-in failed.')}`)
   }
   const user = data.user
 

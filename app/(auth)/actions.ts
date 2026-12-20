@@ -199,6 +199,16 @@ export async function signup(formData: FormData) {
   const { data, error } = await supabase.auth.signUp({ email, password })
   if (error) redirect(`/signup?error=${encodeURIComponent(error.message)}`)
   if (!data.user) redirect(`/signup?error=${encodeURIComponent('Something went wrong creating your account.')}`)
+  // Supabase deliberately returns a look-alike "success" here (session null,
+  // identities empty) instead of a clear error when the email is already
+  // registered — a deliberate anti-enumeration measure, not a bug — so this
+  // is the only way to detect it. Covers both "already has a password
+  // account" and "already signed up via Google" with the same email.
+  if (data.user.identities && data.user.identities.length === 0) {
+    redirect(
+      `/signup?error=${encodeURIComponent('An account with this email already exists. Try signing in instead — use Continue with Google if that\u2019s how you originally signed up.')}`
+    )
+  }
 
   if (dbConfigured()) {
     await insertUserProfile(data.user.id, username, null)
