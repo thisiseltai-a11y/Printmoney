@@ -22,6 +22,13 @@ export default function PrivacyPolicy() {
           Your email is used to sign you in and, if we ever add a paid tier, to manage that subscription — no
           billing or payment collection exists yet.
         </Section>
+        <Section title="Analytics &amp; advertising">
+          We use a first-party, anonymous visitor identifier (a cookie, not tied to your name or email) to understand
+          how people find and use {SITE_NAME}, including which pages are visited and which ad campaign, if any,
+          brought you here. We also use Meta&apos;s Pixel to measure the performance of our own Facebook and
+          Instagram ads. None of this includes your password, precise location, or the content of your private
+          messages.
+        </Section>
         <Section title="Sharing">We don&apos;t sell or share your information with anyone outside {SITE_NAME}.</Section>
         <Section title="Data retention">
           Account data is kept until you ask us to delete it. Contact us to request deletion at any time.

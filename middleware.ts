@@ -25,6 +25,26 @@ function captureAttribution(request: NextRequest, response: NextResponse) {
   })
 }
 
+// Anonymous, first-party visitor id for the admin analytics dashboard (see
+// app/api/track/route.ts and lib/adminAnalytics.ts) — a random UUID, not
+// tied to any identity, never sent to a third party. Minted once and kept
+// for a year so repeat visits count as the same visitor; never
+// regenerated once set, so it's stable across sessions on the same
+// browser.
+const VISITOR_COOKIE = 'byt_vid'
+const VISITOR_MAX_AGE_SECONDS = 60 * 60 * 24 * 365
+
+function captureVisitorId(request: NextRequest, response: NextResponse) {
+  if (request.cookies.has(VISITOR_COOKIE)) return
+  response.cookies.set(VISITOR_COOKIE, crypto.randomUUID(), {
+    maxAge: VISITOR_MAX_AGE_SECONDS,
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+  })
+}
+
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
 
@@ -32,6 +52,7 @@ export async function middleware(request: NextRequest) {
   // the refresh rather than throwing on a missing env var.
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     captureAttribution(request, supabaseResponse)
+    captureVisitorId(request, supabaseResponse)
     return supabaseResponse
   }
 
@@ -54,6 +75,7 @@ export async function middleware(request: NextRequest) {
   await supabase.auth.getUser()
 
   captureAttribution(request, supabaseResponse)
+  captureVisitorId(request, supabaseResponse)
   return supabaseResponse
 }
 

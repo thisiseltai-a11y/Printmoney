@@ -751,3 +751,195 @@ returns integer as $$
       select 1 from fd_match_stat_events e where e.match_id = q.match_id
     );
 $$ language sql stable;
+
+-- Private admin "User Analytics" dashboard (pre-launch marketing audit).
+-- First-party only: a random per-browser visitor_id (see middleware.ts's
+-- byt_vid cookie), never a third-party ad identifier. No raw user-agent,
+-- no precise location, no page content — just enough to answer "where did
+-- this visitor/signup come from and what did they do." Written exclusively
+-- by app/api/track/route.ts and app/(auth)/actions.ts's signup(), both
+-- using the service-role client — see lib/adminAnalytics.ts for every
+-- read. RLS enabled with no policies, same convention as fd_sync_queue/
+-- admin_audit_log/sync_runs above: only the service-role key can touch it.
+create table if not exists analytics_events (
+  id bigint generated always as identity primary key,
+  visitor_id text not null,
+  user_id uuid references auth.users (id) on delete set null,
+  event_type text not null check (event_type in ('page_view', 'signup_completed')),
+  path text,
+  referrer_host text,
+  utm_source text,
+  utm_medium text,
+  utm_campaign text,
+  device_type text check (device_type in ('mobile', 'desktop')),
+  country text,
+  created_at timestamptz not null default now()
+);
+create index if not exists analytics_events_created_idx on analytics_events (created_at);
+create index if not exists analytics_events_visitor_idx on analytics_events (visitor_id, created_at);
+create index if not exists analytics_events_user_idx on analytics_events (user_id, created_at);
+create index if not exists analytics_events_type_idx on analytics_events (event_type, created_at);
+alter table analytics_events enable row level security;
+
+-- Sessionizes page_view events at read time instead of maintaining a
+-- separate sessions table on every request (keeps writes to one insert per
+-- page view). A new session starts whenever the gap since that visitor's
+-- previous event exceeds 30 minutes — the standard web-analytics default.
+-- Keyed by visitor_id (not user_id) so a session spans anonymous browsing
+-- before a signup too; lib/adminAnalytics.ts groups by user_id separately
+-- where it needs "did this specific registered user return."
+create or replace function sessionize_analytics(p_from timestamptz, p_to timestamptz)
+returns table (visitor_id text, session_start timestamptz, session_end timestamptz) as $$
+  with ordered as (
+    select
+      e.visitor_id,
+      e.created_at,
+      lag(e.created_at) over (partition by e.visitor_id order by e.created_at) as prev_at
+    from analytics_events e
+    where e.event_type = 'page_view' and e.created_at >= p_from and e.created_at < p_to
+  ),
+  marked as (
+    select
+      visitor_id,
+      created_at,
+      case when prev_at is null or created_at - prev_at > interval '30 minutes' then 1 else 0 end as is_new_session
+    from ordered
+  ),
+  grouped as (
+    select
+      visitor_id,
+      created_at,
+      sum(is_new_session) over (partition by visitor_id order by created_at) as session_seq
+    from marked
+  )
+  select visitor_id, min(created_at) as session_start, max(created_at) as session_end
+  from grouped
+  group by visitor_id, session_seq;
+$$ language sql stable;
+
+-- Range-wide distinct-visitor count — Supabase's JS client only exposes
+-- row counts, not a DISTINCT count, so this one needs a real query. Kept
+-- separate from sessionize_analytics() above since most callers just need
+-- the number, not the per-session rows.
+create or replace function analytics_unique_visitors(p_from timestamptz, p_to timestamptz)
+returns integer as $$
+  select count(distinct visitor_id)::integer
+  from analytics_events
+  where created_at >= p_from and created_at < p_to;
+$$ language sql stable;
+
+-- Distinct visitors who hit any path under one of the given prefixes in
+-- range — backs the conversion funnel's "prediction viewed" (prefixes
+-- '/matches/' and '/predictions/') and "registration started" ('/signup')
+-- steps without a dedicated query for each.
+create or replace function analytics_path_visitors(p_from timestamptz, p_to timestamptz, p_path_prefixes text[])
+returns integer as $$
+  select count(distinct visitor_id)::integer
+  from analytics_events
+  where event_type = 'page_view' and created_at >= p_from and created_at < p_to
+    and exists (select 1 from unnest(p_path_prefixes) prefix where path like prefix || '%');
+$$ language sql stable;
+
+-- One day-bucketed visitor/pageview series for the admin dashboard's chart
+-- — weekly/monthly views are just this same series re-bucketed in JS
+-- (lib/adminAnalytics.ts), so there's only one query to keep efficient.
+create or replace function daily_visitor_counts(p_from timestamptz, p_to timestamptz)
+returns table (day date, visitors integer, pageviews integer) as $$
+  select
+    date_trunc('day', created_at)::date as day,
+    count(distinct visitor_id)::integer as visitors,
+    count(*)::integer as pageviews
+  from analytics_events
+  where event_type = 'page_view' and created_at >= p_from and created_at < p_to
+  group by 1
+  order by 1;
+$$ language sql stable;
+
+-- Top-15 breakdown for one dimension at a time (referrer host, UTM source/
+-- campaign, device, country, or path) — one function instead of five
+-- near-identical ones. p_dimension is matched against a fixed whitelist
+-- below, so the dynamic column name is never taken from the argument
+-- itself; p_from/p_to/the literal fallback are interpolated with %L
+-- (Postgres-escaped), not string-pasted. Called only from server code
+-- (lib/adminAnalytics.ts), never with client input.
+create or replace function analytics_breakdown(p_from timestamptz, p_to timestamptz, p_dimension text)
+returns table (value text, count integer) as $$
+declare
+  v_column text;
+begin
+  v_column := case p_dimension
+    when 'referrer' then 'referrer_host'
+    when 'utm_source' then 'utm_source'
+    when 'utm_campaign' then 'utm_campaign'
+    when 'device' then 'device_type'
+    when 'country' then 'country'
+    when 'path' then 'path'
+    else null
+  end;
+  if v_column is null then
+    raise exception 'invalid analytics_breakdown dimension: %', p_dimension;
+  end if;
+  return query execute format(
+    'select coalesce(%I, %L)::text as value, count(*)::integer as count
+     from analytics_events
+     where event_type = %L and created_at >= %L and created_at < %L
+     group by 1 order by 2 desc limit 15',
+    v_column, 'direct / unknown', 'page_view', p_from, p_to
+  );
+end;
+$$ language plpgsql stable;
+
+-- D1/D7/D30 retention, called once per offset. Cohort = users who signed
+-- up in range AND have had at least p_day_offset full days to come back
+-- (otherwise a just-signed-up user would count as "not retained" simply
+-- because day N hasn't happened yet). Retained = signed in/voted/chatted/
+-- was tracked at all on exactly calendar day signup+N. Activity sources are
+-- unioned so a user counts as retained from any kind of real activity, not
+-- just a page view.
+create or replace function retention_cohort(p_from timestamptz, p_to timestamptz, p_day_offset integer)
+returns table (cohort_size integer, retained integer) as $$
+  with cohort as (
+    select user_id, created_at as signup_at
+    from user_profiles
+    where created_at >= p_from and created_at < p_to
+      and created_at <= now() - (p_day_offset || ' days')::interval
+  ),
+  activity as (
+    select user_id, created_at from analytics_events where user_id is not null
+    union all
+    select user_id, created_at from prediction_votes
+    union all
+    select user_id, created_at from chat_messages
+  )
+  select
+    (select count(*) from cohort)::integer as cohort_size,
+    (
+      select count(*) from cohort c
+      where exists (
+        select 1 from activity a
+        where a.user_id = c.user_id
+          and a.created_at >= c.signup_at + (p_day_offset || ' days')::interval
+          and a.created_at <  c.signup_at + ((p_day_offset + 1) || ' days')::interval
+      )
+    )::integer as retained;
+$$ language sql stable;
+
+-- Per-user session count (same 30-minute-gap rule as sessionize_analytics,
+-- grouped by user_id instead of visitor_id so it spans devices once
+-- logged in) — backs the registered-user activity table's "sessions"
+-- column. Takes an explicit id list rather than a date range since that
+-- table is a roster of specific users, not a range aggregate.
+create or replace function user_session_counts(p_user_ids uuid[])
+returns table (user_id uuid, sessions integer) as $$
+  with ordered as (
+    select
+      e.user_id,
+      e.created_at,
+      lag(e.created_at) over (partition by e.user_id order by e.created_at) as prev_at
+    from analytics_events e
+    where e.user_id = any(p_user_ids) and e.event_type = 'page_view'
+  )
+  select user_id, count(*) filter (where prev_at is null or created_at - prev_at > interval '30 minutes')::integer as sessions
+  from ordered
+  group by user_id;
+$$ language sql stable;

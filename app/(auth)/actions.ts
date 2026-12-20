@@ -49,6 +49,31 @@ async function applyPendingVote(formData: FormData, userId: string) {
   await castVote(vote.predictionId, vote.optionId, userId)
 }
 
+// Written here, server-side, at the exact moment the account row exists —
+// not from the client beacon (components/AnalyticsBeacon.tsx), so this one
+// conversion is captured even if the client never got to run JS (blocked,
+// slow connection, etc.). Best-effort: a failure here must never stop a
+// signup from completing.
+async function recordSignupEvent(userId: string) {
+  if (!dbConfigured()) return
+  const visitorId = cookies().get('byt_vid')?.value
+  if (!visitorId) return
+  const attribution = readAttribution()
+  try {
+    const admin = getSupabase()
+    await admin.from('analytics_events').insert({
+      visitor_id: visitorId,
+      user_id: userId,
+      event_type: 'signup_completed',
+      utm_source: attribution.source,
+      utm_medium: attribution.medium,
+      utm_campaign: attribution.campaign,
+    })
+  } catch {
+    // best-effort — see comment above
+  }
+}
+
 export async function login(formData: FormData) {
   if (!authConfigured()) redirect(`/login?error=${encodeURIComponent(NOT_CONFIGURED_MESSAGE)}`)
 
@@ -100,6 +125,7 @@ export async function signup(formData: FormData) {
       signup_utm_campaign: attribution.campaign,
     })
   }
+  await recordSignupEvent(data.user.id)
 
   revalidatePath('/', 'layout')
   // If the Supabase project requires email confirmation, signUp succeeds
