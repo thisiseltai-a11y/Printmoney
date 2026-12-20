@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { login } from '../actions'
 import { SITE_NAME } from '@/config/site'
+import GoogleSignInButton from '@/components/auth/GoogleSignInButton'
 
 export const metadata: Metadata = { title: `Sign in: ${SITE_NAME}` }
 
@@ -31,7 +32,17 @@ export default function LoginPage({
         </p>
       )}
 
-      <form action={login} className="mt-6 space-y-4">
+      <div className="mt-6">
+        <GoogleSignInButton returnTo={searchParams.return} vote={searchParams.vote} />
+      </div>
+
+      <div className="my-5 flex items-center gap-3">
+        <div className="h-px flex-1 bg-line" />
+        <span className="text-xs text-muted">or</span>
+        <div className="h-px flex-1 bg-line" />
+      </div>
+
+      <form action={login} className="space-y-4">
         <input type="hidden" name="return" value={searchParams.return ?? ''} />
         <input type="hidden" name="vote" value={searchParams.vote ?? ''} />
         <div>

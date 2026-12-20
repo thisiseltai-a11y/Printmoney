@@ -7,6 +7,7 @@ import { authConfigured, createSupabaseServerClient } from '@/lib/supabase/serve
 import { getSupabase, dbConfigured } from '@/lib/supabase'
 import { castVote } from '@/lib/predictions'
 import { isValidUsername } from '@/lib/username'
+import { SITE_URL } from '@/config/site'
 
 const NOT_CONFIGURED_MESSAGE = "Accounts aren't set up on this deployment yet."
 
@@ -74,6 +75,93 @@ async function recordSignupEvent(userId: string) {
   }
 }
 
+// Shared by signup() and completeProfile() below — both insert the exact
+// same row shape once a username is known, just reached via two different
+// paths (password signup vs. finishing a Google sign-in).
+async function insertUserProfile(userId: string, username: string, avatarUrl: string | null) {
+  const admin = getSupabase()
+  const attribution = readAttribution()
+  await admin.from('user_profiles').insert({
+    user_id: userId,
+    username,
+    avatar_url: avatarUrl,
+    signup_utm_source: attribution.source,
+    signup_utm_medium: attribution.medium,
+    signup_utm_campaign: attribution.campaign,
+  })
+}
+
+async function usernameTaken(username: string): Promise<boolean> {
+  if (!dbConfigured()) return false
+  const admin = getSupabase()
+  const { data: existing } = await admin.from('user_profiles').select('user_id').eq('username', username).maybeSingle()
+  return !!existing
+}
+
+export async function signInWithGoogle(formData: FormData) {
+  if (!authConfigured()) redirect(`/login?error=${encodeURIComponent(NOT_CONFIGURED_MESSAGE)}`)
+
+  const returnTo = safeReturnPath(formData.get('return') as string | null)
+  const vote = (formData.get('vote') as string | null) || ''
+
+  // /auth/callback decides new-vs-existing user and carries these the rest
+  // of the way (see app/auth/callback/route.ts) — the vote and return path
+  // would otherwise be lost across the redirect to Google and back.
+  const callbackParams = new URLSearchParams()
+  if (returnTo !== '/') callbackParams.set('return', returnTo)
+  if (vote) callbackParams.set('vote', vote)
+  const base = process.env.NEXT_PUBLIC_BASE_URL || SITE_URL
+  const redirectTo = `${base}/auth/callback${callbackParams.toString() ? `?${callbackParams}` : ''}`
+
+  const supabase = createSupabaseServerClient()
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo },
+  })
+  if (error || !data.url) {
+    redirect(`/login?error=${encodeURIComponent(error?.message || 'Could not start Google sign-in.')}`)
+  }
+  redirect(data.url)
+}
+
+// Finishes a Google sign-in for a brand-new user — Google doesn't let us
+// collect a username before the account exists (unlike the password flow),
+// so /auth/callback sends first-time OAuth users here once their Supabase
+// Auth account is already created but has no user_profiles row yet.
+export async function completeProfile(formData: FormData) {
+  if (!authConfigured()) redirect('/login')
+
+  const supabase = createSupabaseServerClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
+
+  const username = String(formData.get('username') || '').trim().toLowerCase()
+  const returnTo = safeReturnPath(formData.get('return') as string | null)
+
+  if (!isValidUsername(username)) {
+    redirect(
+      `/signup/complete?error=${encodeURIComponent('Username must be 3-20 characters: lowercase letters, numbers, underscores.')}&return=${encodeURIComponent(returnTo)}&vote=${encodeURIComponent((formData.get('vote') as string) || '')}`
+    )
+  }
+  if (await usernameTaken(username)) {
+    redirect(
+      `/signup/complete?error=${encodeURIComponent('That username is taken.')}&return=${encodeURIComponent(returnTo)}&vote=${encodeURIComponent((formData.get('vote') as string) || '')}`
+    )
+  }
+
+  if (dbConfigured()) {
+    const avatarUrl = (user.user_metadata?.avatar_url as string | undefined) || null
+    await insertUserProfile(user.id, username, avatarUrl)
+    await recordSignupEvent(user.id)
+  }
+
+  await applyPendingVote(formData, user.id)
+  revalidatePath('/', 'layout')
+  redirect(returnTo === '/' ? '/?new_signup=1' : returnTo)
+}
+
 export async function login(formData: FormData) {
   if (!authConfigured()) redirect(`/login?error=${encodeURIComponent(NOT_CONFIGURED_MESSAGE)}`)
 
@@ -103,10 +191,8 @@ export async function signup(formData: FormData) {
     )
   }
 
-  if (dbConfigured()) {
-    const admin = getSupabase()
-    const { data: existing } = await admin.from('user_profiles').select('user_id').eq('username', username).maybeSingle()
-    if (existing) redirect(`/signup?error=${encodeURIComponent('That username is taken.')}`)
+  if (await usernameTaken(username)) {
+    redirect(`/signup?error=${encodeURIComponent('That username is taken.')}`)
   }
 
   const supabase = createSupabaseServerClient()
@@ -115,15 +201,7 @@ export async function signup(formData: FormData) {
   if (!data.user) redirect(`/signup?error=${encodeURIComponent('Something went wrong creating your account.')}`)
 
   if (dbConfigured()) {
-    const admin = getSupabase()
-    const attribution = readAttribution()
-    await admin.from('user_profiles').insert({
-      user_id: data.user.id,
-      username,
-      signup_utm_source: attribution.source,
-      signup_utm_medium: attribution.medium,
-      signup_utm_campaign: attribution.campaign,
-    })
+    await insertUserProfile(data.user.id, username, null)
   }
   await recordSignupEvent(data.user.id)
 
