@@ -1,4 +1,4 @@
-import { listAuditLog } from '@/lib/adminDashboard'
+import { listAuditLog } from '@/lib/admin'
 
 // Always live — an admin oversight page should never serve a cached,
 // build-time snapshot of the audit log.

@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: `Create your username: ${SITE_NAME}` 
 export default function CompleteProfilePage({
   searchParams,
 }: {
-  searchParams: { error?: string; return?: string; vote?: string }
+  searchParams: { error?: string; return?: string }
 }) {
   return (
     <div className="mx-auto flex max-w-sm flex-col px-6 py-16">
@@ -25,7 +25,6 @@ export default function CompleteProfilePage({
 
       <form action={completeProfile} className="mt-6 space-y-4">
         <input type="hidden" name="return" value={searchParams.return ?? ''} />
-        <input type="hidden" name="vote" value={searchParams.vote ?? ''} />
         <div>
           <label htmlFor="username" className="mb-1 block text-xs font-medium text-muted">
             Username
@@ -44,11 +43,11 @@ export default function CompleteProfilePage({
             placeholder="e.g. gunnerjack"
             className="field-input"
           />
-          <p className="mt-1 text-xs text-muted/70">This is public — shown on your profile, votes and comments.</p>
+          <p className="mt-1 text-xs text-muted/70">This is private to your account — used for messaging and your profile.</p>
         </div>
         <button
           type="submit"
-          className="w-full rounded-sm bg-accent py-3 font-semibold text-bg transition hover:opacity-90"
+          className="w-full rounded-sm bg-accent py-3 font-semibold text-white transition hover:opacity-90"
         >
           Continue
         </button>

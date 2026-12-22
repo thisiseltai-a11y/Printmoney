@@ -1,14 +1,13 @@
 import { signInWithGoogle } from '@/app/(auth)/actions'
 
 // Shared by both the login and signup pages — identical form either way,
-// just posts the carried-through return/vote params to the same server
-// action (see app/(auth)/actions.ts for the OAuth + new-vs-existing-user
+// just posts the carried-through return param to the same server action
+// (see app/(auth)/actions.ts for the OAuth + new-vs-existing-user
 // branching).
-export default function GoogleSignInButton({ returnTo, vote }: { returnTo?: string; vote?: string }) {
+export default function GoogleSignInButton({ returnTo }: { returnTo?: string }) {
   return (
     <form action={signInWithGoogle}>
       <input type="hidden" name="return" value={returnTo ?? ''} />
-      <input type="hidden" name="vote" value={vote ?? ''} />
       <button
         type="submit"
         className="flex w-full items-center justify-center gap-2 rounded-sm border border-line bg-panel py-3 font-semibold text-ink transition hover:bg-line/40"

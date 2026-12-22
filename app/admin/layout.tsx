@@ -9,8 +9,6 @@ export const metadata: Metadata = { title: `Admin: ${SITE_NAME}` }
 const TABS = [
   { href: '/admin', label: 'Overview' },
   { href: '/admin/analytics', label: 'Analytics' },
-  { href: '/admin/predictions', label: 'Predictions' },
-  { href: '/admin/templates', label: 'Templates' },
   { href: '/admin/audit', label: 'Audit log' },
 ]
 
@@ -37,7 +35,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </Link>
       </div>
       <h1 className="mt-3 font-grotesk text-2xl font-semibold text-ink">Admin</h1>
-      <p className="mt-1 text-sm text-muted">Oversight for the prediction engine — signed in as {admin.email}.</p>
+      <p className="mt-1 text-sm text-muted">Marketplace oversight — signed in as {admin.email}.</p>
 
       <div className="mt-4 flex gap-2 overflow-x-auto border-b border-line pb-px">
         {TABS.map((t) => (

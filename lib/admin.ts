@@ -67,3 +67,28 @@ export async function logAdminAction(
     detail: detail ?? null,
   })
 }
+
+export interface AuditLogRow {
+  id: number
+  adminUserId: string | null
+  action: string
+  targetType: string
+  targetId: string | null
+  detail: Record<string, unknown> | null
+  createdAt: string
+}
+
+export async function listAuditLog(limit = 50): Promise<AuditLogRow[]> {
+  if (!dbConfigured()) return []
+  const supabase = getSupabase()
+  const { data } = await supabase.from('admin_audit_log').select('*').order('created_at', { ascending: false }).limit(limit)
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    adminUserId: r.admin_user_id,
+    action: r.action,
+    targetType: r.target_type,
+    targetId: r.target_id,
+    detail: r.detail,
+    createdAt: r.created_at,
+  }))
+}

@@ -5,7 +5,6 @@ import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
 import { authConfigured, createSupabaseServerClient } from '@/lib/supabase/server'
 import { getSupabase, dbConfigured } from '@/lib/supabase'
-import { castVote } from '@/lib/predictions'
 import { isValidUsername } from '@/lib/username'
 import { SITE_URL } from '@/config/site'
 import { isAdminEmail, isInternalTraffic, INTERNAL_TRAFFIC_COOKIE } from '@/lib/admin'
@@ -30,29 +29,11 @@ function readAttribution(): { source: string | null; medium: string | null; camp
   }
 }
 
-// A guest's provisional Yes/No/etc. selection is carried through the
-// login/signup redirect as a "predictionId:optionId" query param + hidden
-// form field (see components/predictions/VoteButtons.tsx), not written
-// anywhere until the user is actually authenticated — it never counts
-// toward community totals until then.
-function parsePendingVote(raw: string | null): { predictionId: number; optionId: number } | null {
-  if (!raw) return null
-  const [p, o] = raw.split(':').map(Number)
-  if (!Number.isFinite(p) || !Number.isFinite(o)) return null
-  return { predictionId: p, optionId: o }
-}
-
 function safeReturnPath(raw: string | null): string {
   // Only ever redirect within this site — never trust an absolute/external
   // "return" value from a query param.
   if (raw && raw.startsWith('/') && !raw.startsWith('//')) return raw
   return '/'
-}
-
-async function applyPendingVote(formData: FormData, userId: string) {
-  const vote = parsePendingVote(formData.get('vote') as string | null)
-  if (!vote) return
-  await castVote(vote.predictionId, vote.optionId, userId)
 }
 
 // Written here, server-side, at the exact moment the account row exists —
@@ -110,14 +91,11 @@ export async function signInWithGoogle(formData: FormData) {
   if (!authConfigured()) redirect(`/login?error=${encodeURIComponent(NOT_CONFIGURED_MESSAGE)}`)
 
   const returnTo = safeReturnPath(formData.get('return') as string | null)
-  const vote = (formData.get('vote') as string | null) || ''
 
-  // /auth/callback decides new-vs-existing user and carries these the rest
-  // of the way (see app/auth/callback/route.ts) — the vote and return path
-  // would otherwise be lost across the redirect to Google and back.
+  // /auth/callback decides new-vs-existing user and carries the return
+  // path the rest of the way (see app/auth/callback/route.ts).
   const callbackParams = new URLSearchParams()
   if (returnTo !== '/') callbackParams.set('return', returnTo)
-  if (vote) callbackParams.set('vote', vote)
   const base = process.env.NEXT_PUBLIC_BASE_URL || SITE_URL
   const redirectTo = `${base}/auth/callback${callbackParams.toString() ? `?${callbackParams}` : ''}`
 
@@ -150,13 +128,11 @@ export async function completeProfile(formData: FormData) {
 
   if (!isValidUsername(username)) {
     redirect(
-      `/signup/complete?error=${encodeURIComponent('Username must be 3-20 characters: lowercase letters, numbers, underscores.')}&return=${encodeURIComponent(returnTo)}&vote=${encodeURIComponent((formData.get('vote') as string) || '')}`
+      `/signup/complete?error=${encodeURIComponent('Username must be 3-20 characters: lowercase letters, numbers, underscores.')}&return=${encodeURIComponent(returnTo)}`
     )
   }
   if (await usernameTaken(username)) {
-    redirect(
-      `/signup/complete?error=${encodeURIComponent('That username is taken.')}&return=${encodeURIComponent(returnTo)}&vote=${encodeURIComponent((formData.get('vote') as string) || '')}`
-    )
+    redirect(`/signup/complete?error=${encodeURIComponent('That username is taken.')}&return=${encodeURIComponent(returnTo)}`)
   }
 
   if (dbConfigured()) {
@@ -165,7 +141,6 @@ export async function completeProfile(formData: FormData) {
     await recordSignupEvent(user.id, user.email ?? null)
   }
 
-  await applyPendingVote(formData, user.id)
   revalidatePath('/', 'layout')
   redirect(returnTo === '/' ? '/?new_signup=1' : returnTo)
 }
@@ -177,10 +152,9 @@ export async function login(formData: FormData) {
   const password = String(formData.get('password') || '')
   const returnTo = safeReturnPath(formData.get('return') as string | null)
   const supabase = createSupabaseServerClient()
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+  const { error } = await supabase.auth.signInWithPassword({ email, password })
   if (error) redirect(`/login?error=${encodeURIComponent(error.message)}`)
 
-  if (data.user) await applyPendingVote(formData, data.user.id)
   revalidatePath('/', 'layout')
   redirect(returnTo)
 }
@@ -226,21 +200,15 @@ export async function signup(formData: FormData) {
   revalidatePath('/', 'layout')
   // If the Supabase project requires email confirmation, signUp succeeds
   // but returns no active session yet — send them to check their inbox
-  // instead of claiming they're logged in. A pending vote can't be written
-  // until there's an active session, so carry it (and the return path)
-  // forward into the check-email screen's own sign-in link — the existing
-  // login() action already re-applies a `vote` form field once a session
-  // exists (see above), so the pick is still honored on first sign-in
-  // after confirming, not silently dropped.
+  // instead of claiming they're logged in. A guest's in-progress request
+  // draft lives in localStorage (app/post-request), not a server redirect
+  // param, so it survives this detour with no extra plumbing here.
   if (data.session) {
-    await applyPendingVote(formData, data.user.id)
     redirect(returnTo === '/' ? '/?new_signup=1' : returnTo)
   }
   const checkEmailParams = new URLSearchParams({ check_email: '1' })
   const rawReturn = formData.get('return') as string | null
-  const rawVote = formData.get('vote') as string | null
   if (rawReturn) checkEmailParams.set('return', rawReturn)
-  if (rawVote) checkEmailParams.set('vote', rawVote)
   redirect(`/signup?${checkEmailParams.toString()}`)
 }
 

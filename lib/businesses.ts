@@ -1,0 +1,170 @@
+import { getSupabase, dbConfigured } from './supabase'
+import { getZipCentroid } from './geo'
+
+export interface BusinessProfile {
+  id: number
+  userId: string
+  businessName: string
+  description: string | null
+  zip: string | null
+  lat: number | null
+  lng: number | null
+  serviceRadiusMiles: number
+  categoryIds: number[]
+  logoUrl: string | null
+  website: string | null
+  verificationStatus: 'unverified' | 'verified'
+  createdAt: string
+}
+
+interface RawBusinessRow {
+  id: number
+  user_id: string
+  business_name: string
+  description: string | null
+  zip: string | null
+  lat: number | null
+  lng: number | null
+  service_radius_miles: number
+  category_ids: number[]
+  logo_url: string | null
+  website: string | null
+  verification_status: 'unverified' | 'verified'
+  created_at: string
+}
+
+function mapBusiness(row: RawBusinessRow): BusinessProfile {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    businessName: row.business_name,
+    description: row.description,
+    zip: row.zip,
+    lat: row.lat,
+    lng: row.lng,
+    serviceRadiusMiles: row.service_radius_miles,
+    categoryIds: row.category_ids ?? [],
+    logoUrl: row.logo_url,
+    website: row.website,
+    verificationStatus: row.verification_status,
+    createdAt: row.created_at,
+  }
+}
+
+export async function getBusinessProfileByUserId(userId: string): Promise<BusinessProfile | null> {
+  if (!dbConfigured()) return null
+  const supabase = getSupabase()
+  const { data } = await supabase.from('business_profiles').select('*').eq('user_id', userId).maybeSingle()
+  return data ? mapBusiness(data) : null
+}
+
+export async function getBusinessProfileById(id: number): Promise<BusinessProfile | null> {
+  if (!dbConfigured()) return null
+  const supabase = getSupabase()
+  const { data } = await supabase.from('business_profiles').select('*').eq('id', id).maybeSingle()
+  return data ? mapBusiness(data) : null
+}
+
+export interface CreateBusinessInput {
+  userId: string
+  businessName: string
+  description?: string | null
+  zip?: string | null
+  serviceRadiusMiles?: number
+  categoryIds?: number[]
+  website?: string | null
+}
+
+export class BusinessProfileError extends Error {}
+
+export async function createBusinessProfile(input: CreateBusinessInput): Promise<BusinessProfile> {
+  if (!dbConfigured()) throw new BusinessProfileError('Marketplace database is not configured.')
+  const supabase = getSupabase()
+
+  const existing = await getBusinessProfileByUserId(input.userId)
+  if (existing) throw new BusinessProfileError('A business profile already exists for this account.')
+
+  const name = input.businessName.trim()
+  if (name.length < 2) throw new BusinessProfileError('Business name is too short.')
+
+  let lat: number | null = null
+  let lng: number | null = null
+  if (input.zip) {
+    const centroid = await getZipCentroid(input.zip)
+    if (centroid) {
+      lat = centroid.lat
+      lng = centroid.lng
+    }
+  }
+
+  const { data, error } = await supabase
+    .from('business_profiles')
+    .insert({
+      user_id: input.userId,
+      business_name: name,
+      description: input.description?.trim() || null,
+      zip: input.zip?.trim() || null,
+      lat,
+      lng,
+      service_radius_miles: input.serviceRadiusMiles ?? 15,
+      category_ids: input.categoryIds ?? [],
+      website: input.website?.trim() || null,
+    })
+    .select('*')
+    .single()
+
+  if (error || !data) throw new BusinessProfileError(error?.message ?? 'Could not create business profile.')
+  return mapBusiness(data)
+}
+
+export interface UpdateBusinessInput {
+  businessName?: string
+  description?: string | null
+  zip?: string | null
+  serviceRadiusMiles?: number
+  categoryIds?: number[]
+  website?: string | null
+  logoUrl?: string | null
+}
+
+export async function updateBusinessProfile(businessId: number, input: UpdateBusinessInput): Promise<void> {
+  if (!dbConfigured()) throw new BusinessProfileError('Marketplace database is not configured.')
+  const supabase = getSupabase()
+
+  const patch: Record<string, unknown> = {}
+  if (input.businessName !== undefined) patch.business_name = input.businessName.trim()
+  if (input.description !== undefined) patch.description = input.description?.trim() || null
+  if (input.serviceRadiusMiles !== undefined) patch.service_radius_miles = input.serviceRadiusMiles
+  if (input.categoryIds !== undefined) patch.category_ids = input.categoryIds
+  if (input.website !== undefined) patch.website = input.website?.trim() || null
+  if (input.logoUrl !== undefined) patch.logo_url = input.logoUrl
+
+  if (input.zip !== undefined) {
+    patch.zip = input.zip?.trim() || null
+    if (input.zip) {
+      const centroid = await getZipCentroid(input.zip)
+      patch.lat = centroid?.lat ?? null
+      patch.lng = centroid?.lng ?? null
+    } else {
+      patch.lat = null
+      patch.lng = null
+    }
+  }
+
+  const { error } = await supabase.from('business_profiles').update(patch).eq('id', businessId)
+  if (error) throw new BusinessProfileError(error.message)
+}
+
+export async function listBusinessesForCategory(categoryId: number): Promise<BusinessProfile[]> {
+  if (!dbConfigured()) return []
+  const supabase = getSupabase()
+  const { data } = await supabase.from('business_profiles').select('*').contains('category_ids', [categoryId])
+  return (data ?? []).map(mapBusiness)
+}
+
+export async function listAllBusinesses(limit = 200): Promise<BusinessProfile[]> {
+  if (!dbConfigured()) return []
+  const supabase = getSupabase()
+  const { data } = await supabase.from('business_profiles').select('*').order('created_at', { ascending: false }).limit(limit)
+  return (data ?? []).map(mapBusiness)
+}

@@ -2,18 +2,10 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { getSupabase, dbConfigured } from '@/lib/supabase'
-import { castVote } from '@/lib/predictions'
 
 function safeReturnPath(raw: string | null): string {
   if (raw && raw.startsWith('/') && !raw.startsWith('//')) return raw
   return '/'
-}
-
-function parsePendingVote(raw: string | null): { predictionId: number; optionId: number } | null {
-  if (!raw) return null
-  const [p, o] = raw.split(':').map(Number)
-  if (!Number.isFinite(p) || !Number.isFinite(o)) return null
-  return { predictionId: p, optionId: o }
 }
 
 // Where Google sends users back after app/(auth)/actions.ts's
@@ -23,11 +15,16 @@ function parsePendingVote(raw: string | null): { predictionId: number; optionId:
 // first-time Google sign-ins go pick a username at /signup/complete (see
 // completeProfile() in actions.ts) since OAuth never gives us the chance
 // to collect one before the account is created, unlike the password flow.
+//
+// A guest's in-progress request draft (app/post-request) is preserved in
+// localStorage, not threaded through this redirect — unlike the old
+// single prediction+option vote pair, a draft is a whole multi-field
+// object, so the posting page itself claims it client-side once it sees
+// an authenticated session, rather than this route round-tripping it.
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl
   const code = searchParams.get('code')
   const returnTo = safeReturnPath(searchParams.get('return'))
-  const vote = searchParams.get('vote')
 
   // Supabase redirects here with these instead of `code` when it rejects
   // the sign-in itself — e.g. this email already has an account under a
@@ -70,12 +67,8 @@ export async function GET(request: NextRequest) {
   if (!hasProfile) {
     const completeParams = new URLSearchParams()
     if (returnTo !== '/') completeParams.set('return', returnTo)
-    if (vote) completeParams.set('vote', vote)
     return NextResponse.redirect(`${origin}/signup/complete${completeParams.toString() ? `?${completeParams}` : ''}`)
   }
-
-  const pendingVote = parsePendingVote(vote)
-  if (pendingVote) await castVote(pendingVote.predictionId, pendingVote.optionId, user.id)
 
   return NextResponse.redirect(`${origin}${returnTo}`)
 }

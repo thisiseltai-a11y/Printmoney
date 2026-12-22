@@ -1,25 +1,37 @@
 // Centralized brand configuration — use these constants throughout the
-// app instead of hardcoding brand strings, so a future rename (like this
-// one, SharpEdge → BackYourTake) means editing this file, not grepping the
-// whole codebase.
+// app instead of hardcoding brand strings. "LocalHub" is an explicitly
+// temporary placeholder name (per the pivot brief) — renaming later means
+// editing this file, not grepping the whole codebase.
 
-export const SITE_NAME = 'BackYourTake'
-export const SITE_SHORT_NAME = 'BYT'
-export const SITE_DOMAIN = 'backyourtake.com'
+export const SITE_NAME = 'LocalHub'
+export const SITE_SHORT_NAME = 'LocalHub'
+// Placeholder domain/email — swap for the real ones once a permanent name
+// and domain are chosen.
+export const SITE_DOMAIN = 'localhub.example'
 export const SITE_URL = `https://${SITE_DOMAIN}`
-export const SITE_CONTACT_EMAIL = 'hello@backyourtake.com'
+export const SITE_CONTACT_EMAIL = 'hello@localhub.example'
 
-export const SITE_TAGLINE = 'Think you know ball?'
-export const SITE_TAGLINE_ACCENT = 'Prove it.'
-export const SITE_SUBTAGLINE = 'Predict. Discuss. Compete.'
+export const SITE_TAGLINE = 'Find trusted help.'
+export const SITE_TAGLINE_ACCENT = 'Fast.'
+export const SITE_SUBTAGLINE = 'Post what you need. Local pros reach out.'
 export const SITE_DESCRIPTION =
-  'Make your predictions, challenge your friends, join the conversation, and prove how well you know football.'
+  'Post your cleaning request free, and hear directly from local cleaning businesses — no bidding wars, no spam calls, no middleman booking your job for you.'
 
-// A free social sports entertainment platform — predictions, discussion,
-// competition and fan reputation. Never implies real-money wagering or
-// guaranteed returns in any copy that uses these.
+// A free local-services marketplace that connects consumers directly with
+// local businesses. Never implies LocalHub books jobs, guarantees a quote,
+// or acts as the service provider itself.
 export const SITE_POSITIONING =
-  'A free social sports entertainment platform powered by predictions, discussions, competition, and fan reputation.'
+  'A free local-services marketplace — consumers post what they need, local businesses reach out directly, with no fees for consumers and no sales calls for businesses.'
+
+// The one industry live at launch. Keeping this as a single config point
+// (rather than scattering "cleaning" through copy) is what makes adding a
+// second industry later a content change, not a rewrite.
+export const LAUNCH_INDUSTRY_KEY = 'cleaning'
+export const LAUNCH_INDUSTRY_NAME = 'Cleaning'
+
+// Launch market — shown in copy as "currently serving"; the `markets`
+// table is the actual source of truth for what's active.
+export const LAUNCH_MARKET_NAME = 'Broward County & South Florida'
 
 // Social accounts — add a URL here only once that account actually exists.
 // An empty string renders nothing wherever these are used (same pattern as

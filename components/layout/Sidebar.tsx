@@ -3,31 +3,20 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  Compass,
-  Radio,
-  CalendarClock,
-  ListChecks,
+  Home,
+  Search,
+  PlusCircle,
+  ClipboardList,
   MessagesSquare,
-  Trophy,
   Settings,
   X,
-  ClipboardList,
-  User,
-  Users,
-  Heart,
+  LayoutDashboard,
+  Briefcase,
+  Bookmark,
   ShieldCheck,
+  LifeBuoy,
 } from 'lucide-react'
-import Image from 'next/image'
-import { SUPPORTED_COMPETITIONS } from '@/lib/footballData'
-
-const MAIN_ITEMS = [
-  { href: '/', label: 'Discover', icon: Compass },
-  { href: '/live', label: 'Live Matches', icon: Radio },
-  { href: '/upcoming', label: 'Upcoming Matches', icon: CalendarClock },
-  { href: '/results', label: 'Results', icon: ListChecks },
-  { href: '/community', label: 'Community', icon: MessagesSquare },
-  { href: '/leaderboard', label: 'Leaderboards', icon: Trophy },
-]
+import { SITE_NAME } from '@/config/site'
 
 function NavLink({
   href,
@@ -45,7 +34,7 @@ function NavLink({
       href={href}
       onClick={onNavigate}
       className={`block rounded-sm px-3 py-2 text-sm font-medium transition ${
-        active ? 'bg-accent/15 text-accent' : 'text-muted hover:bg-raised hover:text-ink'
+        active ? 'bg-accentSoft text-accent' : 'text-muted hover:bg-panel hover:text-ink'
       }`}
     >
       {children}
@@ -60,30 +49,36 @@ function NavLink({
 function SidebarContent({
   username,
   isAdmin,
+  isBusiness,
   onNavigate,
 }: {
   username: string | null
   isAdmin: boolean
+  isBusiness: boolean
   onNavigate?: () => void
 }) {
   const pathname = usePathname()
 
+  const consumerItems = [
+    { href: '/', label: 'Home', icon: Home },
+    { href: '/cleaners', label: 'Find cleaners', icon: Search },
+    { href: '/post-request', label: 'Post a request', icon: PlusCircle },
+  ]
+  const businessItems = [
+    { href: '/opportunities', label: 'Opportunities', icon: Briefcase },
+    { href: '/saved', label: 'Saved', icon: Bookmark },
+    { href: '/business/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  ]
+
   return (
     <div className="flex h-full flex-col">
-      <Link href="/" onClick={onNavigate} className="flex items-center px-3 py-5">
-        <Image
-          src="/brand/logo-mark.png"
-          alt="BackYourTake"
-          width={1838}
-          height={301}
-          priority
-          className="h-7 w-auto"
-        />
+      <Link href="/" onClick={onNavigate} className="flex items-center gap-2 px-4 py-5">
+        <span className="font-grotesk text-lg font-semibold text-ink">{SITE_NAME}</span>
       </Link>
 
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-6">
         <div className="space-y-1">
-          {MAIN_ITEMS.map(({ href, label, icon: Icon }) => (
+          {(isBusiness ? businessItems : consumerItems).map(({ href, label, icon: Icon }) => (
             <NavLink key={href} href={href} active={pathname === href} onNavigate={onNavigate}>
               <span className="flex items-center gap-2">
                 <Icon className="h-4 w-4" />
@@ -93,46 +88,22 @@ function SidebarContent({
           ))}
         </div>
 
-        <div>
-          <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-muted/70">Competitions</p>
-          <div className="space-y-1">
-            {SUPPORTED_COMPETITIONS.map((c) => (
-              <NavLink key={c.code} href={`/leagues/${c.code}`} active={pathname === `/leagues/${c.code}`} onNavigate={onNavigate}>
-                <span className="flex items-center gap-2">
-                  <Trophy className="h-4 w-4" />
-                  {c.name}
-                </span>
-              </NavLink>
-            ))}
-          </div>
-        </div>
-
         {username && (
           <div>
             <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-muted/70">You</p>
             <div className="space-y-1">
-              <NavLink href="/me/predictions" active={pathname === '/me/predictions'} onNavigate={onNavigate}>
+              {!isBusiness && (
+                <NavLink href="/my-requests" active={pathname === '/my-requests'} onNavigate={onNavigate}>
+                  <span className="flex items-center gap-2">
+                    <ClipboardList className="h-4 w-4" />
+                    My requests
+                  </span>
+                </NavLink>
+              )}
+              <NavLink href="/messages" active={pathname === '/messages' || pathname.startsWith('/messages/')} onNavigate={onNavigate}>
                 <span className="flex items-center gap-2">
-                  <ClipboardList className="h-4 w-4" />
-                  My Predictions
-                </span>
-              </NavLink>
-              <NavLink href={`/u/${username}`} active={pathname === `/u/${username}`} onNavigate={onNavigate}>
-                <span className="flex items-center gap-2">
-                  <User className="h-4 w-4" />
-                  My Profile
-                </span>
-              </NavLink>
-              <NavLink href="/groups" active={pathname === '/groups' || pathname.startsWith('/groups/')} onNavigate={onNavigate}>
-                <span className="flex items-center gap-2">
-                  <Users className="h-4 w-4" />
-                  My Groups
-                </span>
-              </NavLink>
-              <NavLink href="/following" active={pathname === '/following'} onNavigate={onNavigate}>
-                <span className="flex items-center gap-2">
-                  <Heart className="h-4 w-4" />
-                  Following
+                  <MessagesSquare className="h-4 w-4" />
+                  Messages
                 </span>
               </NavLink>
             </div>
@@ -150,7 +121,7 @@ function SidebarContent({
             </NavLink>
             <NavLink href="/contact" active={pathname === '/contact'} onNavigate={onNavigate}>
               <span className="flex items-center gap-2">
-                <ClipboardList className="h-4 w-4" />
+                <LifeBuoy className="h-4 w-4" />
                 Help &amp; Support
               </span>
             </NavLink>
@@ -173,19 +144,31 @@ function SidebarContent({
       </nav>
 
       <div className="border-t border-line p-3">
-        <div className="rounded-card border border-line bg-raised/60 p-4 text-center">
-          <p className="font-grotesk text-sm font-semibold text-ink">Compete with your friends</p>
-          <p className="mt-1 text-xs text-muted">
-            Create a private group, make predictions and see who really knows ball.
-          </p>
-          <Link
-            href="/groups"
-            onClick={onNavigate}
-            className="mt-3 flex items-center justify-center gap-1.5 rounded-sm bg-accent py-2 text-xs font-semibold text-bg transition hover:opacity-90"
-          >
-            <Users className="h-3.5 w-3.5" /> Create a Group
-          </Link>
-        </div>
+        {isBusiness ? (
+          <div className="rounded-card border border-line bg-panel p-4 text-center">
+            <p className="font-grotesk text-sm font-semibold text-ink">Need cleaning done yourself?</p>
+            <p className="mt-1 text-xs text-muted">You can post a customer request too — one account, both roles.</p>
+            <Link
+              href="/post-request"
+              onClick={onNavigate}
+              className="mt-3 flex items-center justify-center gap-1.5 rounded-sm bg-accent py-2 text-xs font-semibold text-white transition hover:opacity-90"
+            >
+              <PlusCircle className="h-3.5 w-3.5" /> Post a request
+            </Link>
+          </div>
+        ) : (
+          <div className="rounded-card border border-line bg-panel p-4 text-center">
+            <p className="font-grotesk text-sm font-semibold text-ink">Run a cleaning business?</p>
+            <p className="mt-1 text-xs text-muted">Browse real customer requests near you — free to start.</p>
+            <Link
+              href="/for-businesses"
+              onClick={onNavigate}
+              className="mt-3 flex items-center justify-center gap-1.5 rounded-sm bg-accent py-2 text-xs font-semibold text-white transition hover:opacity-90"
+            >
+              <Briefcase className="h-3.5 w-3.5" /> Get started free
+            </Link>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -196,24 +179,26 @@ export default function Sidebar({
   onClose,
   username,
   isAdmin = false,
+  isBusiness = false,
 }: {
   mobileOpen: boolean
   onClose: () => void
   username: string | null
   isAdmin?: boolean
+  isBusiness?: boolean
 }) {
   return (
     <>
       {/* Desktop: persistent sidebar */}
-      <aside className="hidden w-60 shrink-0 border-r border-line bg-panel sm:block">
-        <SidebarContent username={username} isAdmin={isAdmin} />
+      <aside className="hidden w-60 shrink-0 border-r border-line bg-white sm:block">
+        <SidebarContent username={username} isAdmin={isAdmin} isBusiness={isBusiness} />
       </aside>
 
       {/* Mobile: slide-over drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 sm:hidden">
-          <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-          <aside className="absolute inset-y-0 left-0 w-72 bg-panel shadow-card-hover">
+          <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+          <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-card-hover">
             <button
               onClick={onClose}
               aria-label="Close menu"
@@ -221,7 +206,7 @@ export default function Sidebar({
             >
               <X className="h-5 w-5" />
             </button>
-            <SidebarContent username={username} isAdmin={isAdmin} onNavigate={onClose} />
+            <SidebarContent username={username} isAdmin={isAdmin} isBusiness={isBusiness} onNavigate={onClose} />
           </aside>
         </div>
       )}

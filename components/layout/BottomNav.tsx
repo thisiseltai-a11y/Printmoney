@@ -2,23 +2,31 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Compass, CalendarClock, MessagesSquare, Trophy, User } from 'lucide-react'
+import { Home, Search, PlusCircle, MessagesSquare, User, Briefcase, Bookmark, LayoutDashboard } from 'lucide-react'
 
-export default function BottomNav({ username }: { username: string | null }) {
+export default function BottomNav({ username, isBusiness }: { username: string | null; isBusiness: boolean }) {
   const pathname = usePathname()
-  const profileHref = username ? `/u/${username}` : '/login'
+  const profileHref = username ? '/account' : '/login'
 
-  const items = [
-    { href: '/', label: 'Discover', icon: Compass },
-    { href: '/upcoming', label: 'Matches', icon: CalendarClock },
-    { href: '/community', label: 'Community', icon: MessagesSquare },
-    { href: '/leaderboard', label: 'Rankings', icon: Trophy },
-    { href: profileHref, label: 'Profile', icon: User },
-  ]
+  const items = isBusiness
+    ? [
+        { href: '/opportunities', label: 'Opportunities', icon: Briefcase },
+        { href: '/saved', label: 'Saved', icon: Bookmark },
+        { href: '/messages', label: 'Messages', icon: MessagesSquare },
+        { href: '/business/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { href: profileHref, label: 'Profile', icon: User },
+      ]
+    : [
+        { href: '/', label: 'Home', icon: Home },
+        { href: '/cleaners', label: 'Find', icon: Search },
+        { href: '/post-request', label: 'Post', icon: PlusCircle },
+        { href: '/messages', label: 'Messages', icon: MessagesSquare },
+        { href: profileHref, label: 'Profile', icon: User },
+      ]
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-stretch border-t border-line bg-panel/95 backdrop-blur sm:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-stretch border-t border-line bg-white/95 backdrop-blur sm:hidden"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       {items.map(({ href, label, icon: Icon }) => {

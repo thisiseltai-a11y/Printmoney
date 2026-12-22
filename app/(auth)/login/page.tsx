@@ -9,11 +9,10 @@ export const metadata: Metadata = { title: `Sign in: ${SITE_NAME}` }
 export default function LoginPage({
   searchParams,
 }: {
-  searchParams: { error?: string; return?: string; vote?: string }
+  searchParams: { error?: string; return?: string }
 }) {
   const carryParams = new URLSearchParams()
   if (searchParams.return) carryParams.set('return', searchParams.return)
-  if (searchParams.vote) carryParams.set('vote', searchParams.vote)
   const signupHref = carryParams.toString() ? `/signup?${carryParams.toString()}` : '/signup'
 
   return (
@@ -33,7 +32,7 @@ export default function LoginPage({
       )}
 
       <div className="mt-6">
-        <GoogleSignInButton returnTo={searchParams.return} vote={searchParams.vote} />
+        <GoogleSignInButton returnTo={searchParams.return} />
       </div>
 
       <div className="my-5 flex items-center gap-3">
@@ -44,7 +43,6 @@ export default function LoginPage({
 
       <form action={login} className="space-y-4">
         <input type="hidden" name="return" value={searchParams.return ?? ''} />
-        <input type="hidden" name="vote" value={searchParams.vote ?? ''} />
         <div>
           <label htmlFor="email" className="mb-1 block text-xs font-medium text-muted">
             Email
@@ -66,7 +64,7 @@ export default function LoginPage({
         </div>
         <button
           type="submit"
-          className="w-full rounded-sm bg-accent py-3 font-semibold text-bg transition hover:opacity-90"
+          className="w-full rounded-sm bg-accent py-3 font-semibold text-white transition hover:opacity-90"
         >
           Sign in
         </button>

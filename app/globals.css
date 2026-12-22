@@ -4,33 +4,33 @@
 
 @layer components {
   .field-input {
-    @apply h-12 w-full rounded-sm border border-line bg-raised px-4 py-3 text-sm text-ink outline-none transition focus:border-accent;
+    @apply h-12 w-full rounded-sm border border-line bg-white px-4 py-3 text-sm text-ink outline-none transition focus:border-accent;
   }
   .card-lift {
     @apply transition duration-200 ease-out hover:-translate-y-0.5 hover:shadow-card-hover;
   }
 }
 
-/* A faint accent glow behind hero/dashboard panels — lifts the navy
-   background off flat black without competing with the accent color. */
+/* A faint accent tint behind the hero — lifts the white background
+   without competing with the accent color. */
 .ambient-glow-accent {
   position: absolute;
   inset: 0;
   pointer-events: none;
   overflow: hidden;
   z-index: 0;
-  background: radial-gradient(ellipse 900px 420px at 30% -10%, rgba(52, 120, 246, 0.1), transparent 60%);
+  background: radial-gradient(ellipse 900px 420px at 30% -10%, rgba(52, 120, 246, 0.06), transparent 60%);
 }
 
 html {
   scroll-behavior: smooth;
 }
 body {
-  background: #0b0f17;
+  background: #ffffff;
 }
 
 /* ─── scrollbar (keep it in-theme) ──────────────────────────── */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: #0b0f17; }
-::-webkit-scrollbar-thumb { background: #283142; border-radius: 6px; }
-::-webkit-scrollbar-thumb:hover { background: #333a50; }
+::-webkit-scrollbar-track { background: #ffffff; }
+::-webkit-scrollbar-thumb { background: #e5e7eb; border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: #cbd5e1; }

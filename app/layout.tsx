@@ -9,7 +9,7 @@ import AnalyticsBeacon from '@/components/AnalyticsBeacon'
 import EngagementTracker from '@/components/EngagementTracker'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { getUsername } from '@/lib/userProfiles'
-import { currentSeason } from '@/lib/footballDataSync'
+import { getBusinessProfileByUserId } from '@/lib/businesses'
 import { isAdminEmail } from '@/lib/admin'
 import { SITE_NAME, SITE_URL, SITE_DESCRIPTION } from '@/config/site'
 import './globals.css'
@@ -32,12 +32,12 @@ const inter = localFont({
 })
 
 export const metadata: Metadata = {
-  title: `${SITE_NAME} — Think You Know Ball? Prove It.`,
+  title: `${SITE_NAME} — Find trusted cleaning help near you`,
   description: SITE_DESCRIPTION,
-  keywords: 'football predictions, score predictions, football community, live scores, league standings, football stats',
+  keywords: 'house cleaning, cleaning services, local cleaning businesses, book a cleaner, cleaning near me',
   openGraph: {
     siteName: SITE_NAME,
-    title: `${SITE_NAME} — Think You Know Ball? Prove It.`,
+    title: `${SITE_NAME} — Find trusted cleaning help near you`,
     description: SITE_DESCRIPTION,
     type: 'website',
   },
@@ -53,12 +53,19 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser()
-  const username = user ? await getUsername(user.id) : null
+  const [username, business] = user
+    ? await Promise.all([getUsername(user.id), getBusinessProfileByUserId(user.id)])
+    : [null, null]
 
   return (
     <html lang="en" className={`${grotesk.variable} ${inter.variable}`}>
       <body className="bg-bg font-sans text-ink antialiased">
-        <AppShell userEmail={user?.email ?? null} username={username} season={currentSeason()} isAdmin={isAdminEmail(user?.email)}>
+        <AppShell
+          userEmail={user?.email ?? null}
+          username={username}
+          isAdmin={isAdminEmail(user?.email)}
+          isBusiness={!!business}
+        >
           {children}
         </AppShell>
         <Analytics />

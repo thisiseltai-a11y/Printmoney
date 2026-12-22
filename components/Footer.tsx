@@ -20,10 +20,10 @@ export default function Footer() {
           </div>
         </div>
         <p className="mt-4 text-center text-xs text-muted/70 sm:text-left">
-          Match data provided by football-data.org. {SITE_NAME} is a free
-          community prediction platform — not a sportsbook or betting
-          service — and is not affiliated with any league, club, or
-          broadcaster.
+          {SITE_NAME} connects consumers with local service businesses — we
+          are not a cleaning company ourselves, we don&apos;t guarantee a
+          quote or booking, and we don&apos;t perform background checks on
+          listed businesses. Always verify credentials directly.
         </p>
       </div>
     </footer>
