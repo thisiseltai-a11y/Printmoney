@@ -106,6 +106,23 @@ export async function getEffectivePlan(businessId: number): Promise<EffectivePla
   return { plan, isComplimentary: complimentaryActive, complimentaryUntil: row.complimentary_until }
 }
 
+function currentMonthKey(): string {
+  const now = new Date()
+  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`
+}
+
+export async function getConversationUsageThisMonth(businessId: number): Promise<number> {
+  if (!dbConfigured()) return 0
+  const supabase = getSupabase()
+  const { data } = await supabase
+    .from('conversation_usage')
+    .select('used_count')
+    .eq('business_id', businessId)
+    .eq('month', currentMonthKey())
+    .maybeSingle()
+  return data?.used_count ?? 0
+}
+
 export class SubscriptionError extends Error {}
 
 // Admin-only: grant a business free access to a plan's allowance for N

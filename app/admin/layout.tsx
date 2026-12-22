@@ -8,6 +8,9 @@ export const metadata: Metadata = { title: `Admin: ${SITE_NAME}` }
 
 const TABS = [
   { href: '/admin', label: 'Overview' },
+  { href: '/admin/requests', label: 'Requests' },
+  { href: '/admin/businesses', label: 'Businesses' },
+  { href: '/admin/pricing', label: 'Pricing' },
   { href: '/admin/analytics', label: 'Analytics' },
   { href: '/admin/audit', label: 'Audit log' },
 ]

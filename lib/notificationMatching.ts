@@ -48,6 +48,25 @@ export async function isInstantEligible(businessId: number, digestFrequency: 'in
   return !!data?.trial_started_at && isWithinTrial(data.trial_started_at)
 }
 
+export interface TrialStatus {
+  trialStartedAt: string | null
+  daysRemaining: number
+  active: boolean
+}
+
+// For the business dashboard — shows where a business stands on its
+// instant-notification trial without duplicating the matching logic above.
+export async function getTrialStatus(businessId: number): Promise<TrialStatus> {
+  if (!dbConfigured()) return { trialStartedAt: null, daysRemaining: 0, active: false }
+  const supabase = getSupabase()
+  const { data } = await supabase.from('notification_trials').select('trial_started_at').eq('business_id', businessId).maybeSingle()
+  if (!data?.trial_started_at) return { trialStartedAt: null, daysRemaining: TRIAL_DAYS, active: false }
+
+  const elapsedDays = (Date.now() - new Date(data.trial_started_at).getTime()) / (24 * 60 * 60 * 1000)
+  const daysRemaining = Math.max(0, Math.ceil(TRIAL_DAYS - elapsedDays))
+  return { trialStartedAt: data.trial_started_at, daysRemaining, active: daysRemaining > 0 }
+}
+
 export async function matchRequestToBusinesses(request: CleaningRequest): Promise<void> {
   if (!dbConfigured() || request.lat == null || request.lng == null) return
   const supabase = getSupabase()
