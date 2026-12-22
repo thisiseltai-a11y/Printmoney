@@ -1,6 +1,7 @@
-// Subscription plans + entitlements. The schema and admin pricing controls
-// are fully real; Stripe checkout itself is intentionally stubbed this
-// pass ("Coming soon" in the UI) — see lib/messaging.ts for where the
+// Subscription plans + entitlements, backed by real Stripe test-mode
+// billing (see lib/stripe.ts and app/pricing/actions.ts for Checkout/
+// webhook/portal) plus the admin-granted complimentary path, which stays
+// entirely separate from Stripe. See lib/messaging.ts for where the
 // allowance this resolves actually gets enforced.
 import { getSupabase, dbConfigured } from './supabase'
 
@@ -60,10 +61,10 @@ export interface EffectivePlan {
 }
 
 // Resolves what a business is actually entitled to right now: its stored
-// plan, unless a complimentary grant lapsed with no real Stripe
-// subscription behind it, in which case it falls back to Free. Checked at
-// read time rather than swept by a cron — simpler, and correct the moment
-// anyone looks.
+// plan, unless a complimentary grant lapsed with no active Stripe
+// subscription behind it (or that subscription was canceled), in which
+// case it falls back to Free. Checked at read time rather than swept by a
+// cron — simpler, and correct the moment anyone looks.
 export async function getEffectivePlan(businessId: number): Promise<EffectivePlan> {
   const freePlan = (await getPlanByKey('free')) ?? {
     id: 0,
@@ -80,7 +81,7 @@ export async function getEffectivePlan(businessId: number): Promise<EffectivePla
   const supabase = getSupabase()
   const { data } = await supabase
     .from('business_subscriptions')
-    .select('plan_id, complimentary_until, stripe_subscription_id, subscription_plans(*)')
+    .select('plan_id, status, complimentary_until, stripe_subscription_id, subscription_plans(*)')
     .eq('business_id', businessId)
     .maybeSingle()
 
@@ -88,17 +89,22 @@ export async function getEffectivePlan(businessId: number): Promise<EffectivePla
 
   const row = data as unknown as {
     plan_id: number
+    status: string
     complimentary_until: string | null
     stripe_subscription_id: string | null
     subscription_plans: Parameters<typeof mapPlan>[0] | null
   }
 
   const complimentaryActive = !!row.complimentary_until && new Date(row.complimentary_until) > new Date()
-  const hasRealSubscription = !!row.stripe_subscription_id
+  // "Real" means an actual Stripe subscription that is still active —
+  // past_due still counts (Stripe keeps it active during dunning retries),
+  // but a canceled one never entitles the paid plan.
+  const hasRealSubscription = !!row.stripe_subscription_id && row.status !== 'canceled'
 
-  if (!complimentaryActive && !hasRealSubscription && row.complimentary_until) {
-    // Grant lapsed and there's no real paid subscription behind it — back
-    // to Free, regardless of what plan_id still says on the row.
+  if (!complimentaryActive && !hasRealSubscription) {
+    // Nothing currently entitles the paid plan — either the grant lapsed,
+    // or the Stripe subscription was canceled. Back to Free regardless of
+    // what plan_id still says on the row.
     return { plan: freePlan, isComplimentary: false, complimentaryUntil: row.complimentary_until }
   }
 
@@ -123,18 +129,19 @@ export async function getSubscriptionStatusesByBusinessIds(businessIds: number[]
   const supabase = getSupabase()
   const { data } = await supabase
     .from('business_subscriptions')
-    .select('business_id, complimentary_until, stripe_subscription_id, subscription_plans(*)')
+    .select('business_id, status, complimentary_until, stripe_subscription_id, subscription_plans(*)')
     .in('business_id', businessIds)
 
   for (const row of (data ?? []) as unknown as {
     business_id: number
+    status: string
     complimentary_until: string | null
     stripe_subscription_id: string | null
     subscription_plans: Parameters<typeof mapPlan>[0] | null
   }[]) {
     const complimentaryActive = !!row.complimentary_until && new Date(row.complimentary_until) > new Date()
-    const hasRealSubscription = !!row.stripe_subscription_id
-    const lapsed = !complimentaryActive && !hasRealSubscription && !!row.complimentary_until
+    const hasRealSubscription = !!row.stripe_subscription_id && row.status !== 'canceled'
+    const lapsed = !complimentaryActive && !hasRealSubscription
     statuses.set(row.business_id, {
       planName: lapsed || !row.subscription_plans ? 'Free' : mapPlan(row.subscription_plans).name,
       isComplimentary: complimentaryActive,
@@ -190,6 +197,85 @@ export async function grantComplimentaryAccess(
     { onConflict: 'business_id' }
   )
   if (error) throw new SubscriptionError(error.message)
+}
+
+// Stripe customer id already on file for this business, if any — so
+// Checkout/Billing Portal never create a duplicate Stripe customer for a
+// business that's already been through checkout once.
+export async function getStripeCustomerId(businessId: number): Promise<string | null> {
+  if (!dbConfigured()) return null
+  const supabase = getSupabase()
+  const { data } = await supabase.from('business_subscriptions').select('stripe_customer_id').eq('business_id', businessId).maybeSingle()
+  return data?.stripe_customer_id ?? null
+}
+
+export async function saveStripeCustomerId(businessId: number, stripeCustomerId: string): Promise<void> {
+  if (!dbConfigured()) return
+  const supabase = getSupabase()
+  const { data: existing } = await supabase.from('business_subscriptions').select('business_id').eq('business_id', businessId).maybeSingle()
+
+  if (existing) {
+    await supabase
+      .from('business_subscriptions')
+      .update({ stripe_customer_id: stripeCustomerId, updated_at: new Date().toISOString() })
+      .eq('business_id', businessId)
+    return
+  }
+
+  const freePlan = await getPlanByKey('free')
+  if (!freePlan) return
+  await supabase.from('business_subscriptions').insert({
+    business_id: businessId,
+    plan_id: freePlan.id,
+    status: 'active',
+    stripe_customer_id: stripeCustomerId,
+  })
+}
+
+// Called from the Stripe webhook (checkout.session.completed /
+// customer.subscription.updated) to sync a real paid subscription onto
+// the business's row — entirely separate from the complimentary-grant
+// path, which this never touches (complimentary_until is left untouched
+// here, same as grantComplimentaryAccess never sets stripe_subscription_id).
+export async function syncStripeSubscription(params: {
+  businessId: number
+  planId: number
+  status: 'active' | 'canceled' | 'past_due'
+  stripeCustomerId: string
+  stripeSubscriptionId: string
+  currentPeriodEnd: string | null
+}): Promise<void> {
+  if (!dbConfigured()) return
+  const supabase = getSupabase()
+  await supabase.from('business_subscriptions').upsert(
+    {
+      business_id: params.businessId,
+      plan_id: params.planId,
+      status: params.status,
+      stripe_customer_id: params.stripeCustomerId,
+      stripe_subscription_id: params.stripeSubscriptionId,
+      current_period_end: params.currentPeriodEnd,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'business_id' }
+  )
+}
+
+// Called from customer.subscription.updated/.deleted when we only have
+// the Stripe subscription id (no business id in hand) — looks up the row
+// by stripe_subscription_id rather than requiring Checkout-session
+// metadata to survive for the subscription's whole lifetime.
+export async function updateSubscriptionStatusByStripeId(
+  stripeSubscriptionId: string,
+  status: 'active' | 'canceled' | 'past_due',
+  currentPeriodEnd: string | null
+): Promise<void> {
+  if (!dbConfigured()) return
+  const supabase = getSupabase()
+  await supabase
+    .from('business_subscriptions')
+    .update({ status, current_period_end: currentPeriodEnd, updated_at: new Date().toISOString() })
+    .eq('stripe_subscription_id', stripeSubscriptionId)
 }
 
 // Admin-only: end a complimentary grant's effect immediately. Sets

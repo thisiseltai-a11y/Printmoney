@@ -18,7 +18,8 @@
     "react": "^18",
     "react-dom": "^18",
     "recharts": "^3.11.3",
-    "resend": "^6.34.1"
+    "resend": "^6.34.1",
+    "stripe": "^17.7.0"
   },
   "devDependencies": {
     "@types/node": "^20",

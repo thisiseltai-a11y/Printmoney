@@ -12,8 +12,9 @@ export default async function AdminPricingPage() {
     <div>
       <h2 className="font-grotesk text-lg font-semibold text-ink">Pricing</h2>
       <p className="mt-1 text-sm text-muted">
-        Stripe checkout isn&apos;t live yet — these numbers drive the {`/for-businesses`} page and the allowance
-        enforced in messaging, but upgrades still show &quot;coming soon.&quot;
+        These numbers drive the {`/for-businesses`} page, the allowance enforced in messaging, and the price
+        charged at Stripe Checkout (test mode) — a change here takes effect on the very next checkout, no Stripe
+        dashboard sync needed.
       </p>
 
       <div className="mt-4 rounded-card border border-line bg-white p-4">

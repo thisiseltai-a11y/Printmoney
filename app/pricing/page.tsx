@@ -3,8 +3,10 @@ import Link from 'next/link'
 import { Check } from 'lucide-react'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { getBusinessProfileByUserId } from '@/lib/businesses'
-import { getEffectivePlan, getSubscriptionPlans } from '@/lib/subscriptions'
+import { getEffectivePlan, getStripeCustomerId, getSubscriptionPlans } from '@/lib/subscriptions'
+import { stripeConfigured } from '@/lib/stripe'
 import { SITE_NAME } from '@/config/site'
+import { startCheckoutAction, openBillingPortalAction } from './actions'
 
 export const metadata: Metadata = {
   title: `Pricing: ${SITE_NAME}`,
@@ -21,11 +23,13 @@ function formatPrice(cents: number): string {
 export default async function PricingPage({
   searchParams,
 }: {
-  searchParams: { coming_soon?: string }
+  searchParams: { coming_soon?: string; checkout?: string; error?: string }
 }) {
   const [plans, user] = await Promise.all([getSubscriptionPlans(), getCurrentUser()])
   const business = user ? await getBusinessProfileByUserId(user.id) : null
   const effectivePlan = business ? await getEffectivePlan(business.id) : null
+  const hasStripeCustomer = business ? !!(await getStripeCustomerId(business.id)) : false
+  const billingLive = stripeConfigured()
 
   return (
     <div className="mx-auto max-w-4xl px-6 py-14">
@@ -35,13 +39,32 @@ export default async function PricingPage({
         and may change as we grow.
       </p>
 
-      {searchParams.coming_soon === '1' && (
+      {searchParams.checkout === 'success' && (
+        <p className="mx-auto mt-6 max-w-md rounded-sm border border-accent/30 bg-accentSoft px-4 py-3 text-center text-sm text-ink">
+          You&apos;re upgraded. It may take a few seconds to reflect everywhere.
+        </p>
+      )}
+      {searchParams.error && (
+        <p className="mx-auto mt-6 max-w-md rounded-sm border border-red-400/30 bg-red-400/10 px-4 py-3 text-center text-sm text-critical">
+          {searchParams.error}
+        </p>
+      )}
+      {!billingLive && (
         <p className="mx-auto mt-6 max-w-md rounded-sm border border-accent/30 bg-accentSoft px-4 py-3 text-center text-sm text-ink">
           Online upgrades are coming soon. Want in early?{' '}
           <Link href="/contact" className="font-semibold text-accent hover:underline">
             Contact us
           </Link>{' '}
           and we&apos;ll get you set up.
+        </p>
+      )}
+      {billingLive && business && hasStripeCustomer && (
+        <p className="mx-auto mt-6 max-w-md text-center text-sm">
+          <form action={openBillingPortalAction}>
+            <button type="submit" className="font-medium text-accent hover:underline">
+              Manage billing / cancel
+            </button>
+          </form>
         </p>
       )}
 
@@ -77,6 +100,23 @@ export default async function PricingPage({
                   className="mt-5 block rounded-sm border border-line px-4 py-2 text-center text-sm font-semibold text-ink hover:border-accent/50"
                 >
                   {business ? 'Switch to Free' : 'Get started free'}
+                </Link>
+              ) : billingLive && business ? (
+                <form action={startCheckoutAction}>
+                  <input type="hidden" name="planKey" value={p.key} />
+                  <button
+                    type="submit"
+                    className="mt-5 block w-full rounded-sm bg-accent px-4 py-2 text-center text-sm font-semibold text-white hover:opacity-90"
+                  >
+                    Upgrade
+                  </button>
+                </form>
+              ) : billingLive ? (
+                <Link
+                  href="/business/onboarding"
+                  className="mt-5 block rounded-sm bg-accent px-4 py-2 text-center text-sm font-semibold text-white hover:opacity-90"
+                >
+                  Register your business
                 </Link>
               ) : (
                 <Link
