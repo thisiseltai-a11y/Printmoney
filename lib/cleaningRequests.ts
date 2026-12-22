@@ -1,5 +1,6 @@
 import { getSupabase, dbConfigured } from './supabase'
 import { getZipCentroid, distanceMiles } from './geo'
+import { getPlatformSetting } from './platformSettings'
 
 export type RequestStatus = 'active' | 'pending_reconfirmation' | 'completed' | 'closed' | 'expired'
 export type RequestFrequency = 'one_time' | 'weekly' | 'biweekly' | 'monthly' | 'not_sure'
@@ -204,4 +205,33 @@ export async function setRequestStatus(requestId: number, consumerId: string, st
   if (status === 'active') patch.last_confirmed_at = new Date().toISOString()
   const { error } = await supabase.from('cleaning_requests').update(patch).eq('id', requestId).eq('consumer_id', consumerId)
   if (error) throw new CleaningRequestError(error.message)
+}
+
+// Lifecycle sweep (run by app/api/cron/sweep-requests): a long-untouched
+// active request nudges the consumer to reconfirm it's still live, and a
+// request past its closes_at window expires outright — both intervals
+// are admin-configurable via platform_settings, never hardcoded.
+export async function sweepRequestLifecycle(): Promise<{ reconfirm: number; expired: number }> {
+  if (!dbConfigured()) return { reconfirm: 0, expired: 0 }
+  const supabase = getSupabase()
+  const reconfirmIntervalDays = await getPlatformSetting('reconfirmation_interval_days', 14)
+  const reconfirmCutoff = new Date(Date.now() - reconfirmIntervalDays * 24 * 60 * 60 * 1000).toISOString()
+  const now = new Date().toISOString()
+
+  const { data: toReconfirm } = await supabase
+    .from('cleaning_requests')
+    .update({ status: 'pending_reconfirmation' })
+    .eq('status', 'active')
+    .lt('last_confirmed_at', reconfirmCutoff)
+    .select('id')
+
+  const { data: toExpire } = await supabase
+    .from('cleaning_requests')
+    .update({ status: 'expired' })
+    .in('status', ['active', 'pending_reconfirmation'])
+    .not('closes_at', 'is', null)
+    .lt('closes_at', now)
+    .select('id')
+
+  return { reconfirm: toReconfirm?.length ?? 0, expired: toExpire?.length ?? 0 }
 }

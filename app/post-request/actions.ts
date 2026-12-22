@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { createRequest, CleaningRequestError } from '@/lib/cleaningRequests'
 import { isValidZip } from '@/lib/geo'
+import { matchRequestToBusinesses } from '@/lib/notificationMatching'
 import type { RequestFrequency } from '@/lib/cleaningRequests'
 
 const VALID_FREQUENCIES: RequestFrequency[] = ['one_time', 'weekly', 'biweekly', 'monthly', 'not_sure']
@@ -51,6 +52,14 @@ export async function submitRequest(formData: FormData) {
       openToQuotes,
       details,
     })
+    try {
+      await matchRequestToBusinesses(request)
+    } catch (matchErr) {
+      // Matching/notifying businesses is best-effort — the request itself
+      // already published successfully, so a notification failure here
+      // must never block the consumer's success redirect.
+      console.error('matchRequestToBusinesses failed:', matchErr)
+    }
     redirect(`/post-request/success?id=${request.id}`)
   } catch (err) {
     if (err instanceof CleaningRequestError) {

@@ -2,8 +2,9 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { getUsername } from '@/lib/userProfiles'
+import { getNotificationPreferences } from '@/lib/notifications'
 import { signOut } from '../(auth)/actions'
-import { setUsername } from './actions'
+import { setUsername, updateNotificationSettings, unsubscribeFromAllEmail } from './actions'
 import { SITE_NAME } from '@/config/site'
 
 export const metadata: Metadata = { title: `Account: ${SITE_NAME}` }
@@ -11,11 +12,11 @@ export const metadata: Metadata = { title: `Account: ${SITE_NAME}` }
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: { error?: string; username_updated?: string }
+  searchParams: { error?: string; username_updated?: string; notifications_updated?: string }
 }) {
   const user = await getCurrentUser()
   if (!user) redirect('/login')
-  const username = await getUsername(user.id)
+  const [username, notificationPrefs] = await Promise.all([getUsername(user.id), getNotificationPreferences(user.id)])
 
   return (
     <div className="mx-auto max-w-lg px-6 py-16">
@@ -35,7 +36,7 @@ export default async function AccountPage({
         <p className="text-xs font-medium uppercase tracking-wide text-muted/70">Username</p>
         {username ? (
           <p className="mt-1 text-sm text-ink">
-            @{username} <span className="text-muted">— shown on your votes, comments and profile</span>
+            @{username} <span className="text-muted">— used for messaging and your profile</span>
           </p>
         ) : (
           <p className="mt-1 text-sm text-muted">
@@ -69,11 +70,47 @@ export default async function AccountPage({
           />
           <button
             type="submit"
-            className="shrink-0 rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-bg transition hover:opacity-90"
+            className="shrink-0 rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90"
           >
             {username ? 'Update' : 'Save'}
           </button>
         </form>
+      </div>
+
+      <div className="mt-6 rounded-card border border-line bg-panel p-5">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted/70">Notifications</p>
+
+        {searchParams.notifications_updated && (
+          <p className="mt-3 rounded-sm border border-good/30 bg-good/10 px-3 py-2 text-sm text-good">Saved.</p>
+        )}
+
+        <form action={updateNotificationSettings} className="mt-3 space-y-3">
+          <label className="flex items-center gap-2 text-sm text-ink">
+            <input type="checkbox" name="emailEnabled" defaultChecked={notificationPrefs.emailEnabled} className="h-4 w-4 accent-accent" />
+            Email me about new matches and messages
+          </label>
+          <div>
+            <p className="mb-1 text-xs text-muted">How often?</p>
+            <select name="digestFrequency" defaultValue={notificationPrefs.digestFrequency} className="field-input max-w-xs">
+              <option value="daily">Daily digest</option>
+              <option value="instant">Instantly</option>
+            </select>
+            <p className="mt-1 text-xs text-muted/80">
+              New businesses get instant emails free for their first 7 days after their first match.
+            </p>
+          </div>
+          <button type="submit" className="rounded-sm border border-line px-4 py-2 text-sm font-semibold text-ink hover:border-accent/50">
+            Save notification settings
+          </button>
+        </form>
+
+        {!notificationPrefs.unsubscribedAt && (
+          <form action={unsubscribeFromAllEmail} className="mt-3">
+            <button type="submit" className="text-xs font-medium text-muted hover:text-critical">
+              Unsubscribe from all emails
+            </button>
+          </form>
+        )}
       </div>
 
       <form action={signOut} className="mt-6">

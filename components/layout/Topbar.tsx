@@ -5,9 +5,42 @@ import Link from 'next/link'
 import { Bell, Menu, User, PlusCircle, Briefcase } from 'lucide-react'
 import { SITE_NAME } from '@/config/site'
 
+interface BellNotification {
+  id: number
+  title: string
+  body: string | null
+  link: string | null
+  readAt: string | null
+  createdAt: string
+}
+
 function NotificationsBell() {
   const [open, setOpen] = useState(false)
+  const [notifications, setNotifications] = useState<BellNotification[]>([])
+  const [unreadCount, setUnreadCount] = useState(0)
   const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      try {
+        const res = await fetch('/api/notifications')
+        const data = await res.json()
+        if (!cancelled) {
+          setNotifications(data.notifications ?? [])
+          setUnreadCount(data.unreadCount ?? 0)
+        }
+      } catch {
+        // best-effort — the bell just stays empty
+      }
+    }
+    load()
+    const interval = setInterval(load, 60_000)
+    return () => {
+      cancelled = true
+      clearInterval(interval)
+    }
+  }, [])
 
   useEffect(() => {
     function onClickOutside(e: MouseEvent) {
@@ -17,18 +50,50 @@ function NotificationsBell() {
     return () => document.removeEventListener('mousedown', onClickOutside)
   }, [])
 
+  function toggleOpen() {
+    setOpen((v) => {
+      const next = !v
+      if (next && unreadCount > 0) {
+        setUnreadCount(0)
+        fetch('/api/notifications', { method: 'POST' }).catch(() => {})
+      }
+      return next
+    })
+  }
+
   return (
     <div ref={ref} className="relative">
       <button
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggleOpen}
         aria-label="Notifications"
-        className="flex h-9 w-9 items-center justify-center rounded-sm text-muted hover:bg-panel hover:text-ink"
+        className="relative flex h-9 w-9 items-center justify-center rounded-sm text-muted hover:bg-panel hover:text-ink"
       >
         <Bell className="h-5 w-5" />
+        {unreadCount > 0 && (
+          <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-accent" />
+        )}
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-40 mt-2 w-72 rounded-card border border-line bg-white p-4 shadow-card-hover">
-          <p className="text-sm text-muted">No notifications yet.</p>
+        <div className="absolute right-0 top-full z-40 mt-2 w-80 rounded-card border border-line bg-white p-2 shadow-card-hover">
+          {notifications.length === 0 ? (
+            <p className="p-3 text-sm text-muted">No notifications yet.</p>
+          ) : (
+            <div className="max-h-80 space-y-1 overflow-y-auto">
+              {notifications.map((n) => (
+                <Link
+                  key={n.id}
+                  href={n.link ?? '/notifications'}
+                  className="block rounded-sm px-3 py-2 text-sm hover:bg-panel"
+                >
+                  <p className="font-medium text-ink">{n.title}</p>
+                  {n.body && <p className="mt-0.5 text-xs text-muted">{n.body}</p>}
+                </Link>
+              ))}
+            </div>
+          )}
+          <Link href="/notifications" className="mt-1 block rounded-sm px-3 py-2 text-center text-xs font-medium text-accent hover:bg-panel">
+            View all
+          </Link>
         </div>
       )}
     </div>

@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { getSupabase, dbConfigured } from '@/lib/supabase'
 import { isValidUsername } from '@/lib/username'
+import { updateNotificationPreferences, unsubscribeFromEmail } from '@/lib/notifications'
 
 // Repairs the gap where an account has no `user_profiles` row (signup
 // ran before that table existed, or its insert failed silently) — the
@@ -36,4 +37,25 @@ export async function setUsername(formData: FormData) {
 
   revalidatePath('/', 'layout')
   redirect('/account?username_updated=1')
+}
+
+export async function updateNotificationSettings(formData: FormData) {
+  const user = await getCurrentUser()
+  if (!user) redirect('/login')
+
+  const digestFrequency = formData.get('digestFrequency') === 'instant' ? 'instant' : 'daily'
+  const emailEnabled = formData.get('emailEnabled') === 'on'
+  await updateNotificationPreferences(user.id, { digestFrequency, emailEnabled })
+
+  revalidatePath('/account')
+  redirect('/account?notifications_updated=1')
+}
+
+export async function unsubscribeFromAllEmail() {
+  const user = await getCurrentUser()
+  if (!user) redirect('/login')
+
+  await unsubscribeFromEmail(user.id)
+  revalidatePath('/account')
+  redirect('/account?notifications_updated=1')
 }
