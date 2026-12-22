@@ -117,12 +117,17 @@ create table if not exists business_profiles (
   service_radius_miles integer not null default 15,
   category_ids bigint[] not null default '{}',
   logo_url text,
+  cover_url text,
   website text,
   verification_status text not null default 'unverified' check (verification_status in ('unverified', 'verified')),
   created_at timestamptz not null default now()
 );
 create index if not exists business_profiles_user_idx on business_profiles (user_id);
 create index if not exists business_profiles_categories_idx on business_profiles using gin (category_ids);
+-- Added after the table's initial creation — `create table if not exists`
+-- above won't retrofit a column onto an already-existing table, so this
+-- runs on every apply and is a no-op once the column exists.
+alter table business_profiles add column if not exists cover_url text;
 alter table business_profiles enable row level security;
 -- Public read (directory browsing without login) — never exposes
 -- anything private, since every column here is meant to be public-facing.
@@ -138,6 +143,17 @@ create table if not exists business_portfolio_photos (
 alter table business_portfolio_photos enable row level security;
 drop policy if exists business_portfolio_photos_public_read on business_portfolio_photos;
 create policy business_portfolio_photos_public_read on business_portfolio_photos for select using (true);
+
+-- Public bucket for business logos/cover images/portfolio photos. Every
+-- upload goes through a server action using the service-role client
+-- (lib/businessMedia.ts) — never a direct client upload — so there's no
+-- INSERT policy here, only public read, matching the public-read pattern
+-- on the tables above.
+insert into storage.buckets (id, name, public)
+values ('business-media', 'business-media', true)
+on conflict (id) do nothing;
+drop policy if exists business_media_public_read on storage.objects;
+create policy business_media_public_read on storage.objects for select using (bucket_id = 'business-media');
 
 -- ── Cleaning requests ────────────────────────────────────────────────────
 create table if not exists cleaning_requests (

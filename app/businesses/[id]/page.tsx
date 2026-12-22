@@ -1,10 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import { Globe, MapPin, MessageSquare, ShieldCheck } from 'lucide-react'
-import { getBusinessProfileById } from '@/lib/businesses'
+import { getBusinessProfileById, getPortfolioPhotos } from '@/lib/businesses'
 import { getCategoriesByIds } from '@/lib/categories'
 import { SITE_NAME } from '@/config/site'
+import ShareProfileButton from '@/components/business/ShareProfileButton'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,26 +27,45 @@ export default async function BusinessProfilePage({ params }: { params: { id: st
   const business = await getBusinessProfileById(id)
   if (!business) notFound()
 
-  const categoryMap = await getCategoriesByIds(business.categoryIds)
+  const [categoryMap, portfolioPhotos] = await Promise.all([
+    getCategoriesByIds(business.categoryIds),
+    getPortfolioPhotos(business.id),
+  ])
   const categories = business.categoryIds.map((cid) => categoryMap.get(cid)).filter((c): c is NonNullable<typeof c> => !!c)
 
   return (
     <div className="mx-auto max-w-2xl px-6 py-12">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="font-grotesk text-2xl font-semibold text-ink">{business.businessName}</h1>
-          {business.zip && (
-            <p className="mt-1 flex items-center gap-1 text-sm text-muted">
-              <MapPin className="h-4 w-4" />
-              Serves {business.zip} and within {business.serviceRadiusMiles} miles
-            </p>
-          )}
+      {business.coverUrl && (
+        <div className="relative mb-5 aspect-[3/1] w-full overflow-hidden rounded-card border border-line">
+          <Image src={business.coverUrl} alt="" fill unoptimized className="object-cover" />
         </div>
-        {business.verificationStatus === 'verified' && (
-          <span className="flex shrink-0 items-center gap-1 rounded-full bg-accentSoft px-2.5 py-1 text-xs font-medium text-accent">
-            <ShieldCheck className="h-3.5 w-3.5" /> Verified
-          </span>
-        )}
+      )}
+
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start gap-3">
+          {business.logoUrl && (
+            <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-card border border-line">
+              <Image src={business.logoUrl} alt="" fill unoptimized className="object-cover" />
+            </div>
+          )}
+          <div>
+            <h1 className="font-grotesk text-2xl font-semibold text-ink">{business.businessName}</h1>
+            {business.zip && (
+              <p className="mt-1 flex items-center gap-1 text-sm text-muted">
+                <MapPin className="h-4 w-4" />
+                Serves {business.zip} and within {business.serviceRadiusMiles} miles
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          {business.verificationStatus === 'verified' && (
+            <span className="flex items-center gap-1 rounded-full bg-accentSoft px-2.5 py-1 text-xs font-medium text-accent">
+              <ShieldCheck className="h-3.5 w-3.5" /> Verified
+            </span>
+          )}
+          <ShareProfileButton businessId={business.id} />
+        </div>
       </div>
 
       {categories.length > 0 && (
@@ -58,6 +79,16 @@ export default async function BusinessProfilePage({ params }: { params: { id: st
       )}
 
       {business.description && <p className="mt-5 text-sm leading-relaxed text-muted">{business.description}</p>}
+
+      {portfolioPhotos.length > 0 && (
+        <div className="mt-5 grid grid-cols-3 gap-2 sm:grid-cols-4">
+          {portfolioPhotos.map((photo) => (
+            <div key={photo.id} className="relative aspect-square overflow-hidden rounded-card border border-line">
+              <Image src={photo.url} alt="" fill unoptimized className="object-cover" />
+            </div>
+          ))}
+        </div>
+      )}
 
       {business.website && (
         <a

@@ -12,6 +12,7 @@ export interface BusinessProfile {
   serviceRadiusMiles: number
   categoryIds: number[]
   logoUrl: string | null
+  coverUrl: string | null
   website: string | null
   verificationStatus: 'unverified' | 'verified'
   createdAt: string
@@ -28,6 +29,7 @@ interface RawBusinessRow {
   service_radius_miles: number
   category_ids: number[]
   logo_url: string | null
+  cover_url: string | null
   website: string | null
   verification_status: 'unverified' | 'verified'
   created_at: string
@@ -45,6 +47,7 @@ function mapBusiness(row: RawBusinessRow): BusinessProfile {
     serviceRadiusMiles: row.service_radius_miles,
     categoryIds: row.category_ids ?? [],
     logoUrl: row.logo_url,
+    coverUrl: row.cover_url,
     website: row.website,
     verificationStatus: row.verification_status,
     createdAt: row.created_at,
@@ -125,6 +128,7 @@ export interface UpdateBusinessInput {
   categoryIds?: number[]
   website?: string | null
   logoUrl?: string | null
+  coverUrl?: string | null
 }
 
 export async function updateBusinessProfile(businessId: number, input: UpdateBusinessInput): Promise<void> {
@@ -138,6 +142,7 @@ export async function updateBusinessProfile(businessId: number, input: UpdateBus
   if (input.categoryIds !== undefined) patch.category_ids = input.categoryIds
   if (input.website !== undefined) patch.website = input.website?.trim() || null
   if (input.logoUrl !== undefined) patch.logo_url = input.logoUrl
+  if (input.coverUrl !== undefined) patch.cover_url = input.coverUrl
 
   if (input.zip !== undefined) {
     patch.zip = input.zip?.trim() || null
@@ -201,4 +206,43 @@ export async function listBusinessDirectory(
       distanceMiles: b.lat != null && b.lng != null ? distanceMiles(centroid.lat, centroid.lng, b.lat, b.lng) : null,
     }))
     .sort((a, b) => (a.distanceMiles ?? Infinity) - (b.distanceMiles ?? Infinity))
+}
+
+export interface PortfolioPhoto {
+  id: number
+  businessId: number
+  url: string
+  sortOrder: number
+}
+
+export async function getPortfolioPhotos(businessId: number): Promise<PortfolioPhoto[]> {
+  if (!dbConfigured()) return []
+  const supabase = getSupabase()
+  const { data } = await supabase
+    .from('business_portfolio_photos')
+    .select('*')
+    .eq('business_id', businessId)
+    .order('sort_order', { ascending: true })
+  return (data ?? []).map((r) => ({ id: r.id, businessId: r.business_id, url: r.url, sortOrder: r.sort_order }))
+}
+
+const MAX_PORTFOLIO_PHOTOS = 12
+
+export async function addPortfolioPhoto(businessId: number, url: string): Promise<void> {
+  if (!dbConfigured()) throw new BusinessProfileError('Marketplace database is not configured.')
+  const supabase = getSupabase()
+  const existing = await getPortfolioPhotos(businessId)
+  if (existing.length >= MAX_PORTFOLIO_PHOTOS) {
+    throw new BusinessProfileError(`You can add up to ${MAX_PORTFOLIO_PHOTOS} portfolio photos.`)
+  }
+  const nextOrder = existing.length > 0 ? Math.max(...existing.map((p) => p.sortOrder)) + 1 : 0
+  const { error } = await supabase.from('business_portfolio_photos').insert({ business_id: businessId, url, sort_order: nextOrder })
+  if (error) throw new BusinessProfileError(error.message)
+}
+
+export async function removePortfolioPhoto(photoId: number, businessId: number): Promise<void> {
+  if (!dbConfigured()) throw new BusinessProfileError('Marketplace database is not configured.')
+  const supabase = getSupabase()
+  const { error } = await supabase.from('business_portfolio_photos').delete().eq('id', photoId).eq('business_id', businessId)
+  if (error) throw new BusinessProfileError(error.message)
 }

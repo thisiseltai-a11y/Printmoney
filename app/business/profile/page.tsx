@@ -1,10 +1,14 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
 import { redirect } from 'next/navigation'
+import { Trash2 } from 'lucide-react'
 import { getCurrentUser } from '@/lib/supabase/server'
-import { getBusinessProfileByUserId } from '@/lib/businesses'
+import { getBusinessProfileByUserId, getPortfolioPhotos } from '@/lib/businesses'
 import { getCategoriesForIndustry } from '@/lib/categories'
 import { SITE_NAME } from '@/config/site'
-import { updateBusiness } from './actions'
+import PhotoUploadField from '@/components/business/PhotoUploadField'
+import ShareProfileButton from '@/components/business/ShareProfileButton'
+import { updateBusiness, uploadLogo, uploadCover, uploadPortfolioPhoto, deletePortfolioPhoto } from './actions'
 
 export const metadata: Metadata = { title: `Edit business profile: ${SITE_NAME}` }
 export const dynamic = 'force-dynamic'
@@ -20,11 +24,17 @@ export default async function BusinessProfileEditPage({
   const business = await getBusinessProfileByUserId(user.id)
   if (!business) redirect('/business/onboarding')
 
-  const categories = await getCategoriesForIndustry('cleaning')
+  const [categories, portfolioPhotos] = await Promise.all([
+    getCategoriesForIndustry('cleaning'),
+    getPortfolioPhotos(business.id),
+  ])
 
   return (
     <div className="mx-auto max-w-lg px-6 py-12">
-      <h1 className="font-grotesk text-2xl font-semibold text-ink">Edit your business profile</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-grotesk text-2xl font-semibold text-ink">Edit your business profile</h1>
+        <ShareProfileButton businessId={business.id} />
+      </div>
 
       {searchParams.error && (
         <p className="mt-4 rounded-sm border border-red-400/30 bg-red-400/10 px-3 py-2 text-sm text-critical">
@@ -32,7 +42,34 @@ export default async function BusinessProfileEditPage({
         </p>
       )}
 
-      <form action={updateBusiness} className="mt-6 space-y-5">
+      <div className="mt-6 space-y-3">
+        <PhotoUploadField action={uploadCover} currentUrl={business.coverUrl} label="Cover image" shape="wide" />
+        <PhotoUploadField action={uploadLogo} currentUrl={business.logoUrl} label="Logo" />
+      </div>
+
+      <div className="mt-6">
+        <p className="mb-2 text-xs font-medium text-muted">Portfolio photos (up to 12)</p>
+        <div className="grid grid-cols-4 gap-2">
+          {portfolioPhotos.map((photo) => (
+            <form key={photo.id} action={deletePortfolioPhoto} className="group relative aspect-square overflow-hidden rounded-card border border-line">
+              <Image src={photo.url} alt="Portfolio" fill unoptimized className="object-cover" />
+              <input type="hidden" name="photoId" value={photo.id} />
+              <button
+                type="submit"
+                aria-label="Remove photo"
+                className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition group-hover:opacity-100"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </form>
+          ))}
+          {portfolioPhotos.length < 12 && (
+            <PhotoUploadField action={uploadPortfolioPhoto} currentUrl={null} label="" shape="grid" />
+          )}
+        </div>
+      </div>
+
+      <form action={updateBusiness} className="mt-8 space-y-5">
         <div>
           <label htmlFor="businessName" className="mb-1 block text-xs font-medium text-muted">
             Business name
