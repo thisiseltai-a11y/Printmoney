@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { requireAdmin } from '@/lib/admin'
 import { setBusinessVerification } from '@/lib/adminMarketplace'
-import { grantComplimentaryAccess } from '@/lib/subscriptions'
+import { grantComplimentaryAccess, revokeComplimentaryAccess } from '@/lib/subscriptions'
 
 export async function toggleVerificationAction(formData: FormData) {
   const admin = await requireAdmin()
@@ -27,5 +27,16 @@ export async function grantComplimentaryAction(formData: FormData) {
   if (!Number.isFinite(businessId)) return
 
   await grantComplimentaryAccess(businessId, planKey, Number.isFinite(days) ? days : 30, admin.id)
+  revalidatePath('/admin/businesses')
+}
+
+export async function revokeComplimentaryAction(formData: FormData) {
+  const admin = await requireAdmin()
+  if (!admin) return
+
+  const businessId = Number(formData.get('businessId'))
+  if (!Number.isFinite(businessId)) return
+
+  await revokeComplimentaryAccess(businessId)
   revalidatePath('/admin/businesses')
 }

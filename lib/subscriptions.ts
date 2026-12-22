@@ -106,6 +106,44 @@ export async function getEffectivePlan(businessId: number): Promise<EffectivePla
   return { plan, isComplimentary: complimentaryActive, complimentaryUntil: row.complimentary_until }
 }
 
+export interface SubscriptionStatus {
+  planName: string
+  isComplimentary: boolean
+  complimentaryUntil: string | null
+}
+
+// Batched sibling of getEffectivePlan(), for admin list views — one query
+// instead of one per business. Businesses with no business_subscriptions
+// row at all are left out of the returned map; callers should treat a
+// missing entry as the Free plan, same as getEffectivePlan() does.
+export async function getSubscriptionStatusesByBusinessIds(businessIds: number[]): Promise<Map<number, SubscriptionStatus>> {
+  const statuses = new Map<number, SubscriptionStatus>()
+  if (!dbConfigured() || businessIds.length === 0) return statuses
+
+  const supabase = getSupabase()
+  const { data } = await supabase
+    .from('business_subscriptions')
+    .select('business_id, complimentary_until, stripe_subscription_id, subscription_plans(*)')
+    .in('business_id', businessIds)
+
+  for (const row of (data ?? []) as unknown as {
+    business_id: number
+    complimentary_until: string | null
+    stripe_subscription_id: string | null
+    subscription_plans: Parameters<typeof mapPlan>[0] | null
+  }[]) {
+    const complimentaryActive = !!row.complimentary_until && new Date(row.complimentary_until) > new Date()
+    const hasRealSubscription = !!row.stripe_subscription_id
+    const lapsed = !complimentaryActive && !hasRealSubscription && !!row.complimentary_until
+    statuses.set(row.business_id, {
+      planName: lapsed || !row.subscription_plans ? 'Free' : mapPlan(row.subscription_plans).name,
+      isComplimentary: complimentaryActive,
+      complimentaryUntil: row.complimentary_until,
+    })
+  }
+  return statuses
+}
+
 function currentMonthKey(): string {
   const now = new Date()
   return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`
@@ -151,5 +189,20 @@ export async function grantComplimentaryAccess(
     },
     { onConflict: 'business_id' }
   )
+  if (error) throw new SubscriptionError(error.message)
+}
+
+// Admin-only: end a complimentary grant's effect immediately. Sets
+// complimentary_until to now rather than deleting the row, so the grant
+// (who gave it, when, for how long it was originally meant to run) stays
+// visible for audit history — getEffectivePlan() already treats a past
+// complimentary_until with no real Stripe subscription as Free.
+export async function revokeComplimentaryAccess(businessId: number): Promise<void> {
+  if (!dbConfigured()) throw new SubscriptionError('Marketplace database is not configured.')
+  const supabase = getSupabase()
+  const { error } = await supabase
+    .from('business_subscriptions')
+    .update({ complimentary_until: new Date().toISOString(), updated_at: new Date().toISOString() })
+    .eq('business_id', businessId)
   if (error) throw new SubscriptionError(error.message)
 }
