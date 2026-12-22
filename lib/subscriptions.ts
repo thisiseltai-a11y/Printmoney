@@ -1,7 +1,7 @@
 // Subscription plans + entitlements. The schema and admin pricing controls
 // are fully real; Stripe checkout itself is intentionally stubbed this
-// pass ("Coming soon" in the UI) — see lib/conversationUsage.ts for where
-// the allowance this resolves actually gets enforced.
+// pass ("Coming soon" in the UI) — see lib/messaging.ts for where the
+// allowance this resolves actually gets enforced.
 import { getSupabase, dbConfigured } from './supabase'
 
 export interface SubscriptionPlan {

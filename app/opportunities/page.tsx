@@ -133,7 +133,7 @@ export default async function OpportunitiesPage({
                 {r.details && <p className="mt-2 text-sm text-muted">{r.details}</p>}
                 <div className="mt-3">
                   <Link
-                    href={`/messages?request=${r.id}`}
+                    href={`/messages/new?requestId=${r.id}`}
                     className="inline-block rounded-sm bg-accent px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
                   >
                     Message this customer

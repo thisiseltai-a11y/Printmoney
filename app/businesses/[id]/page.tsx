@@ -68,7 +68,7 @@ export default async function BusinessProfilePage({ params }: { params: { id: st
 
       <div className="mt-8 flex flex-col gap-2 sm:flex-row">
         <Link
-          href={`/messages?business=${business.id}`}
+          href={`/messages/new?businessId=${business.id}`}
           className="flex items-center justify-center gap-1.5 rounded-sm bg-accent px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90"
         >
           <MessageSquare className="h-4 w-4" />
