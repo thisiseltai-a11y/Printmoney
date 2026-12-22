@@ -91,6 +91,15 @@ export async function getRequestById(id: number): Promise<CleaningRequest | null
   return data ? mapRequest(data) : null
 }
 
+export async function getRequestsByIds(ids: number[]): Promise<Map<number, CleaningRequest>> {
+  const map = new Map<number, CleaningRequest>()
+  if (!dbConfigured() || ids.length === 0) return map
+  const supabase = getSupabase()
+  const { data } = await supabase.from('cleaning_requests').select('*').in('id', Array.from(new Set(ids)))
+  for (const row of data ?? []) map.set(row.id, mapRequest(row))
+  return map
+}
+
 export async function getRequestsByConsumer(consumerId: string): Promise<CleaningRequest[]> {
   if (!dbConfigured()) return []
   const supabase = getSupabase()

@@ -1,5 +1,5 @@
 import { getSupabase, dbConfigured } from './supabase'
-import { getZipCentroid } from './geo'
+import { getZipCentroid, distanceMiles } from './geo'
 
 export interface BusinessProfile {
   id: number
@@ -167,4 +167,38 @@ export async function listAllBusinesses(limit = 200): Promise<BusinessProfile[]>
   const supabase = getSupabase()
   const { data } = await supabase.from('business_profiles').select('*').order('created_at', { ascending: false }).limit(limit)
   return (data ?? []).map(mapBusiness)
+}
+
+export interface BusinessDirectoryFilter {
+  categoryId?: number
+  zip?: string
+  limit?: number
+}
+
+// Directory listing (Phase 5) — browsable without login, optionally
+// filtered by category and sorted by distance from a ZIP. Same
+// fetch-a-batch-then-filter-in-JS tradeoff as listActiveRequests in
+// lib/cleaningRequests.ts.
+export async function listBusinessDirectory(
+  filter: BusinessDirectoryFilter
+): Promise<(BusinessProfile & { distanceMiles: number | null })[]> {
+  if (!dbConfigured()) return []
+  const supabase = getSupabase()
+  let query = supabase.from('business_profiles').select('*').order('created_at', { ascending: false }).limit(filter.limit ?? 100)
+  if (filter.categoryId) query = query.contains('category_ids', [filter.categoryId])
+
+  const { data } = await query
+  const businesses = (data ?? []).map(mapBusiness)
+
+  if (!filter.zip) return businesses.map((b) => ({ ...b, distanceMiles: null }))
+
+  const centroid = await getZipCentroid(filter.zip)
+  if (!centroid) return businesses.map((b) => ({ ...b, distanceMiles: null }))
+
+  return businesses
+    .map((b) => ({
+      ...b,
+      distanceMiles: b.lat != null && b.lng != null ? distanceMiles(centroid.lat, centroid.lng, b.lat, b.lng) : null,
+    }))
+    .sort((a, b) => (a.distanceMiles ?? Infinity) - (b.distanceMiles ?? Infinity))
 }

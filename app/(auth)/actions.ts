@@ -142,7 +142,12 @@ export async function completeProfile(formData: FormData) {
   }
 
   revalidatePath('/', 'layout')
-  redirect(returnTo === '/' ? '/?new_signup=1' : returnTo)
+  // A generic signup (no specific destination requested) goes to /welcome
+  // to pick a role first, instead of straight to '/' — same ?new_signup=1
+  // param either way, since that's what fires the one-time ad-conversion
+  // event (components/ConversionTracker.tsx, mounted globally in
+  // app/layout.tsx) regardless of which page carries it.
+  redirect(returnTo === '/' ? '/welcome?new_signup=1' : returnTo)
 }
 
 export async function login(formData: FormData) {
@@ -204,7 +209,7 @@ export async function signup(formData: FormData) {
   // draft lives in localStorage (app/post-request), not a server redirect
   // param, so it survives this detour with no extra plumbing here.
   if (data.session) {
-    redirect(returnTo === '/' ? '/?new_signup=1' : returnTo)
+    redirect(returnTo === '/' ? '/welcome' : returnTo)
   }
   const checkEmailParams = new URLSearchParams({ check_email: '1' })
   const rawReturn = formData.get('return') as string | null
