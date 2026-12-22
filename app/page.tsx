@@ -245,16 +245,16 @@ export default async function HomePage() {
       {/* ── Business CTA ──────────────────────────────────────── */}
       <section className="mx-auto max-w-5xl px-6 py-14">
         <div className="rounded-card border border-line bg-ink px-6 py-10 text-center sm:px-12">
-          <h2 className="font-grotesk text-2xl font-semibold text-white">Run a cleaning business?</h2>
+          <h2 className="font-grotesk text-2xl font-semibold text-white">Grow your cleaning business.</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-white/70">
-            Browse real customer requests in your area for free. Upgrade only if you want to unlock more
-            conversations than the free plan includes.
+            Discover local customer opportunities and start five new customer conversations every month for
+            free.
           </p>
           <Link
             href="/for-businesses"
             className="mt-5 inline-block rounded-sm bg-accent px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90"
           >
-            Get started free
+            Join as a business
           </Link>
         </div>
       </section>

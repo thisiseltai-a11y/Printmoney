@@ -48,6 +48,7 @@ export default async function ForBusinessesPage() {
             {[
               'Registration is free',
               'Business profiles are free',
+              'Shareable business profile link',
               'Browsing opportunities is free',
               '5 free new customer conversations/mo',
               'Relevant opportunity alerts available',

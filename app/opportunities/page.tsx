@@ -110,8 +110,8 @@ export default async function OpportunitiesPage({
       {sorted.length === 0 ? (
         <div className="mt-6 rounded-card border border-dashed border-line bg-white p-8 text-center">
           <p className="text-sm text-ink">
-            New cleaning opportunities will appear here as customers in your area post requests. We&apos;ll notify
-            you when something matches your services.
+            New cleaning opportunities will appear here. We&apos;ll notify you when a customer in your area needs
+            your services.
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm">
             <Link href="/business/profile" className="font-medium text-accent hover:underline">
