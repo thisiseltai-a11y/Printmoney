@@ -226,7 +226,12 @@ create policy conversations_select_participants on conversations for select usin
   or exists (select 1 from business_profiles bp where bp.id = conversations.business_id and bp.user_id = auth.uid())
 );
 
-create table if not exists messages (
+-- Named marketplace_messages, not messages: this Supabase project has been
+-- reused across unrelated product pivots (this repo's own history shows a
+-- prior "WorthCars" car-marketplace iteration), and a plain "messages"
+-- table already exists in it with a different, incompatible schema. Never
+-- touch that table — this one is namespaced to avoid any collision with it.
+create table if not exists marketplace_messages (
   id bigint generated always as identity primary key,
   conversation_id bigint not null references conversations (id) on delete cascade,
   sender_id uuid not null references auth.users (id) on delete cascade,
@@ -234,19 +239,19 @@ create table if not exists messages (
   created_at timestamptz not null default now(),
   read_at timestamptz
 );
-create index if not exists messages_conversation_idx on messages (conversation_id, created_at);
-alter table messages enable row level security;
+create index if not exists marketplace_messages_conversation_idx on marketplace_messages (conversation_id, created_at);
+alter table marketplace_messages enable row level security;
 -- Same reasoning as chat_messages elsewhere in this app (schema.sql): a
 -- public-enough SELECT policy so the inbox can subscribe directly via
 -- Realtime, but every INSERT goes through the service-role client in
 -- lib/messaging.ts so the allowance deduction on a conversation's first
 -- message can't be skipped by writing straight to the table.
-drop policy if exists messages_select_participants on messages;
-create policy messages_select_participants on messages for select using (
+drop policy if exists marketplace_messages_select_participants on marketplace_messages;
+create policy marketplace_messages_select_participants on marketplace_messages for select using (
   exists (
     select 1 from conversations c
     join business_profiles bp on bp.id = c.business_id
-    where c.id = messages.conversation_id
+    where c.id = marketplace_messages.conversation_id
       and (c.consumer_id = auth.uid() or bp.user_id = auth.uid())
   )
 );
@@ -265,7 +270,13 @@ create policy saved_opportunities_owner on saved_opportunities for select using 
 );
 
 -- ── Notifications ────────────────────────────────────────────────────────
-create table if not exists notifications (
+-- Named marketplace_notifications, not notifications: this Supabase
+-- project has been reused across unrelated product pivots (this repo's own
+-- history shows a prior "WorthCars" car-marketplace iteration), and a
+-- plain "notifications" table already exists in it with a different,
+-- incompatible schema (a boolean "read" column instead of "read_at").
+-- Never touch that table — this one is namespaced to avoid any collision.
+create table if not exists marketplace_notifications (
   id bigint generated always as identity primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
   type text not null,
@@ -275,12 +286,12 @@ create table if not exists notifications (
   read_at timestamptz,
   created_at timestamptz not null default now()
 );
-create index if not exists notifications_user_idx on notifications (user_id, created_at desc);
-alter table notifications enable row level security;
-drop policy if exists notifications_select_own on notifications;
-create policy notifications_select_own on notifications for select using (user_id = auth.uid());
-drop policy if exists notifications_update_own on notifications;
-create policy notifications_update_own on notifications for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+create index if not exists marketplace_notifications_user_idx on marketplace_notifications (user_id, created_at desc);
+alter table marketplace_notifications enable row level security;
+drop policy if exists marketplace_notifications_select_own on marketplace_notifications;
+create policy marketplace_notifications_select_own on marketplace_notifications for select using (user_id = auth.uid());
+drop policy if exists marketplace_notifications_update_own on marketplace_notifications;
+create policy marketplace_notifications_update_own on marketplace_notifications for update using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 create table if not exists notification_preferences (
   user_id uuid primary key references auth.users (id) on delete cascade,

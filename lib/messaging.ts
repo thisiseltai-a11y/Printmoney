@@ -164,7 +164,7 @@ export async function getOrCreateConversation(
 export async function getMessages(conversationId: number): Promise<Message[]> {
   if (!dbConfigured()) return []
   const supabase = getSupabase()
-  const { data } = await supabase.from('messages').select('*').eq('conversation_id', conversationId).order('created_at', { ascending: true })
+  const { data } = await supabase.from('marketplace_messages').select('*').eq('conversation_id', conversationId).order('created_at', { ascending: true })
   return (data ?? []).map(mapMessage)
 }
 
@@ -188,7 +188,7 @@ export async function sendMessage(conversationId: number, senderId: string, body
   }
 
   const { data, error } = await supabase
-    .from('messages')
+    .from('marketplace_messages')
     .insert({ conversation_id: conversationId, sender_id: senderId, body: trimmed })
     .select('*')
     .single()
@@ -218,7 +218,7 @@ export async function getConversationsForUser(userId: string, businessId: number
   if (rows.length === 0) return rows
 
   const { data: lastMessages } = await supabase
-    .from('messages')
+    .from('marketplace_messages')
     .select('conversation_id, body, created_at')
     .in('conversation_id', rows.map((r) => r.id))
     .order('created_at', { ascending: false })

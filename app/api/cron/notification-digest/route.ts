@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
   const since = new Date(Date.now() - 26 * 60 * 60 * 1000).toISOString()
 
   const { data: rows } = await supabase
-    .from('notifications')
+    .from('marketplace_notifications')
     .select('user_id')
     .is('read_at', null)
     .eq('type', 'opportunity_match')
@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
     if (await isInstantEligible(business.id, prefs.digestFrequency)) continue
 
     const { count } = await supabase
-      .from('notifications')
+      .from('marketplace_notifications')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', userId)
       .is('read_at', null)

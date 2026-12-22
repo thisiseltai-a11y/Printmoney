@@ -44,7 +44,7 @@ export async function createNotification(input: {
 }): Promise<void> {
   if (!dbConfigured()) return
   const supabase = getSupabase()
-  await supabase.from('notifications').insert({
+  await supabase.from('marketplace_notifications').insert({
     user_id: input.userId,
     type: input.type,
     title: input.title,
@@ -56,21 +56,21 @@ export async function createNotification(input: {
 export async function getNotifications(userId: string, limit = 30): Promise<Notification[]> {
   if (!dbConfigured()) return []
   const supabase = getSupabase()
-  const { data } = await supabase.from('notifications').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(limit)
+  const { data } = await supabase.from('marketplace_notifications').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(limit)
   return (data ?? []).map(mapNotification)
 }
 
 export async function getUnreadCount(userId: string): Promise<number> {
   if (!dbConfigured()) return 0
   const supabase = getSupabase()
-  const { count } = await supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', userId).is('read_at', null)
+  const { count } = await supabase.from('marketplace_notifications').select('id', { count: 'exact', head: true }).eq('user_id', userId).is('read_at', null)
   return count ?? 0
 }
 
 export async function markAllNotificationsRead(userId: string): Promise<void> {
   if (!dbConfigured()) return
   const supabase = getSupabase()
-  await supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('user_id', userId).is('read_at', null)
+  await supabase.from('marketplace_notifications').update({ read_at: new Date().toISOString() }).eq('user_id', userId).is('read_at', null)
 }
 
 export interface NotificationPreferences {

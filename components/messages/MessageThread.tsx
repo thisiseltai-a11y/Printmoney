@@ -31,7 +31,7 @@ export default function MessageThread({
       .channel(`conversation-${conversationId}`)
       .on(
         'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${conversationId}` },
+        { event: 'INSERT', schema: 'public', table: 'marketplace_messages', filter: `conversation_id=eq.${conversationId}` },
         (payload) => {
           const row = payload.new as { id: number; sender_id: string; body: string; created_at: string }
           setMessages((prev) => (prev.some((m) => m.id === row.id) ? prev : [...prev, { id: row.id, senderId: row.sender_id, body: row.body, createdAt: row.created_at }]))
