@@ -51,6 +51,12 @@ export default async function MessagesInboxPage({
         <div className="mt-6 rounded-card border border-dashed border-line bg-white p-8 text-center">
           <MessageSquare className="mx-auto h-8 w-8 text-muted" />
           <p className="mt-3 text-sm text-muted">No conversations yet.</p>
+          <Link
+            href={myBusiness ? '/opportunities' : '/post-request'}
+            className="mt-3 inline-block rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+          >
+            {myBusiness ? 'Browse opportunities' : 'Post a request'}
+          </Link>
         </div>
       ) : (
         <div className="mt-6 space-y-2">

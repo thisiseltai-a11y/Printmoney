@@ -5,15 +5,15 @@
 
 export const SITE_NAME = 'LocalHub'
 export const SITE_SHORT_NAME = 'LocalHub'
-// Placeholder domain/email — swap for the real ones once a permanent name
-// and domain are chosen.
-export const SITE_DOMAIN = 'localhub.example'
+// Live domain — the product name (LocalHub) hasn't moved to its own
+// domain yet, so this intentionally still points at the current live site.
+export const SITE_DOMAIN = 'backyourtake.com'
 export const SITE_URL = `https://${SITE_DOMAIN}`
-export const SITE_CONTACT_EMAIL = 'hello@localhub.example'
+export const SITE_CONTACT_EMAIL = 'hello@backyourtake.com'
 
-export const SITE_TAGLINE = 'Find trusted help.'
-export const SITE_TAGLINE_ACCENT = 'Fast.'
-export const SITE_SUBTAGLINE = 'Post what you need. Local pros reach out.'
+export const SITE_TAGLINE = 'A cleaner home'
+export const SITE_TAGLINE_ACCENT = 'starts here.'
+export const SITE_SUBTAGLINE = 'Discover local cleaning professionals or post a cleaning request for free.'
 export const SITE_DESCRIPTION =
   'Post your cleaning request free, and hear directly from local cleaning businesses — no bidding wars, no spam calls, no middleman booking your job for you.'
 

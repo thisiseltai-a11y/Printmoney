@@ -8,6 +8,11 @@ export default function BottomNav({ username, isBusiness }: { username: string |
   const pathname = usePathname()
   const profileHref = username ? '/account' : '/login'
 
+  // Signed-out visitors get a "For businesses" tab instead of Messages —
+  // messaging requires an account, but our launch strategy leads with
+  // business registration, and mobile is the highest-traffic surface
+  // (Facebook/Instagram ad clicks), so guests need this reachable without
+  // digging for it.
   const items = isBusiness
     ? [
         { href: '/opportunities', label: 'Opportunities', icon: Briefcase },
@@ -16,13 +21,21 @@ export default function BottomNav({ username, isBusiness }: { username: string |
         { href: '/business/dashboard', label: 'Dashboard', icon: LayoutDashboard },
         { href: profileHref, label: 'Profile', icon: User },
       ]
-    : [
-        { href: '/', label: 'Home', icon: Home },
-        { href: '/cleaners', label: 'Find', icon: Search },
-        { href: '/post-request', label: 'Post', icon: PlusCircle },
-        { href: '/messages', label: 'Messages', icon: MessagesSquare },
-        { href: profileHref, label: 'Profile', icon: User },
-      ]
+    : username
+      ? [
+          { href: '/', label: 'Home', icon: Home },
+          { href: '/cleaners', label: 'Find', icon: Search },
+          { href: '/post-request', label: 'Post', icon: PlusCircle },
+          { href: '/messages', label: 'Messages', icon: MessagesSquare },
+          { href: profileHref, label: 'Profile', icon: User },
+        ]
+      : [
+          { href: '/', label: 'Home', icon: Home },
+          { href: '/cleaners', label: 'Find', icon: Search },
+          { href: '/post-request', label: 'Post', icon: PlusCircle },
+          { href: '/for-businesses', label: 'Businesses', icon: Briefcase },
+          { href: profileHref, label: 'Sign in', icon: User },
+        ]
 
   return (
     <nav

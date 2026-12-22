@@ -33,6 +33,12 @@ export async function submitRequest(formData: FormData) {
   if (!VALID_FREQUENCIES.includes(frequency)) {
     redirect('/post-request?error=' + encodeURIComponent('Pick how often you need cleaning.'))
   }
+  if (bedroomsRaw == null || bedroomsRaw === '') {
+    redirect('/post-request?error=' + encodeURIComponent('Pick your property size.'))
+  }
+  if (!preferredDate) {
+    redirect('/post-request?error=' + encodeURIComponent('Pick a preferred timeframe.'))
+  }
 
   const bedrooms = bedroomsRaw ? Number(bedroomsRaw) : null
   const bathrooms = bathroomsRaw ? Number(bathroomsRaw) : null

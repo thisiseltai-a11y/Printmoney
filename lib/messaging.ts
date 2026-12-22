@@ -236,6 +236,21 @@ export async function getConversationsForUser(userId: string, businessId: number
     .sort((a, b) => new Date(b.lastMessageAt ?? 0).getTime() - new Date(a.lastMessageAt ?? 0).getTime())
 }
 
+// How many distinct businesses have reached out about each request — shown
+// on opportunity cards (one conversation row per business, enforced by the
+// request_id+business_id lookup in getOrCreateConversation, so a plain
+// count is already a distinct-business count).
+export async function getConversationCountsByRequestIds(requestIds: number[]): Promise<Map<number, number>> {
+  const counts = new Map<number, number>()
+  if (!dbConfigured() || requestIds.length === 0) return counts
+  const supabase = getSupabase()
+  const { data } = await supabase.from('conversations').select('request_id').in('request_id', requestIds)
+  for (const row of data ?? []) {
+    counts.set(row.request_id, (counts.get(row.request_id) ?? 0) + 1)
+  }
+  return counts
+}
+
 export async function markCustomerAcquired(conversationId: number, businessUserId: string): Promise<void> {
   if (!dbConfigured()) throw new MessagingError('Marketplace database is not configured.')
   const supabase = getSupabase()

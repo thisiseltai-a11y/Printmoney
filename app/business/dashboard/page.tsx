@@ -1,13 +1,14 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { Bell, MessageSquare, Pencil, Sparkles, Target } from 'lucide-react'
+import { Bell, MessageSquare, Pencil, Share2, Sparkles, Target } from 'lucide-react'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { getBusinessProfileByUserId } from '@/lib/businesses'
 import { getEffectivePlan, getConversationUsageThisMonth } from '@/lib/subscriptions'
 import { listActiveRequests } from '@/lib/cleaningRequests'
 import { getConversationsForUser } from '@/lib/messaging'
 import { getTrialStatus } from '@/lib/notificationMatching'
+import { getNotificationPreferences } from '@/lib/notifications'
 import { getUsernamesByIds } from '@/lib/userProfiles'
 import { SITE_NAME } from '@/config/site'
 
@@ -25,13 +26,27 @@ export default async function BusinessDashboardPage({
   const business = await getBusinessProfileByUserId(user.id)
   if (!business) redirect('/business/onboarding')
 
-  const [effectivePlan, used, matchingRequests, conversations, trial] = await Promise.all([
+  const [effectivePlan, used, matchingRequests, conversations, trial, notificationPrefs] = await Promise.all([
     getEffectivePlan(business.id),
     getConversationUsageThisMonth(business.id),
     listActiveRequests({ zip: business.zip ?? undefined, maxDistanceMiles: business.serviceRadiusMiles, limit: 200 }),
     getConversationsForUser(user.id, business.id),
     getTrialStatus(business.id),
+    getNotificationPreferences(user.id),
   ])
+
+  const setupSteps = [
+    { done: !!business.description, label: 'Add a business description', href: '/business/profile' },
+    { done: !!business.logoUrl, label: 'Add a business logo', href: '/business/profile' },
+    { done: business.categoryIds.length > 0, label: 'Select the services you offer', href: '/business/profile' },
+    { done: !!business.zip, label: 'Set your service area', href: '/business/profile' },
+    {
+      done: notificationPrefs.emailEnabled && !notificationPrefs.unsubscribedAt,
+      label: 'Enable opportunity notifications',
+      href: '/account',
+    },
+  ]
+  const incompleteSteps = setupSteps.filter((s) => !s.done)
 
   const matchedCount = matchingRequests.filter((r) => business.categoryIds.includes(r.categoryId)).length
   const recentConversations = conversations.slice(0, 5)
@@ -90,6 +105,28 @@ export default async function BusinessDashboardPage({
           </Link>
         </div>
       </div>
+
+      {incompleteSteps.length > 0 && (
+        <div className="mt-4 rounded-card border border-line bg-white p-5">
+          <p className="text-sm font-semibold text-ink">Finish setting up your profile</p>
+          <p className="mt-0.5 text-xs text-muted">A complete profile gets more replies and more opportunity matches.</p>
+          <div className="mt-3 space-y-2">
+            {incompleteSteps.map((s) => (
+              <Link key={s.label} href={s.href} className="flex items-center justify-between rounded-sm border border-line px-3 py-2 text-sm hover:border-accent/50">
+                <span className="text-ink">{s.label}</span>
+                <span className="text-xs font-medium text-accent">Do this</span>
+              </Link>
+            ))}
+            <Link href={`/businesses/${business.id}`} className="flex items-center justify-between rounded-sm border border-line px-3 py-2 text-sm hover:border-accent/50">
+              <span className="flex items-center gap-1.5 text-ink">
+                <Share2 className="h-3.5 w-3.5" />
+                Share your profile
+              </span>
+              <span className="text-xs font-medium text-accent">View</span>
+            </Link>
+          </div>
+        </div>
+      )}
 
       <div className="mt-4 rounded-card border border-line bg-white p-5">
         <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted/70">

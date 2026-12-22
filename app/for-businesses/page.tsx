@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { Check, MessageSquare, Search, Zap } from 'lucide-react'
+import { Check, MessageSquare, Search, Zap, Bell } from 'lucide-react'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { getBusinessProfileByUserId } from '@/lib/businesses'
 import { getSubscriptionPlans } from '@/lib/subscriptions'
@@ -30,12 +30,12 @@ export default async function ForBusinessesPage() {
       <section className="border-b border-line bg-panel/60">
         <div className="mx-auto max-w-4xl px-6 py-16 text-center">
           <h1 className="font-grotesk text-3xl font-semibold text-ink sm:text-4xl">
-            Find customers. Not leads. Not bidding wars.
+            Your next cleaning customer could be right here.
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-base text-muted">
             {SITE_NAME} is a free directory and request board for {LAUNCH_MARKET_NAME} cleaning businesses — browse
             real customer requests and message them directly. We&apos;re not a lead-gen agency: we never sell your
-            contact info, resell your leads, or guarantee a quote or booking.
+            contact info or resell your leads.
           </p>
           <Link
             href={ctaHref}
@@ -43,14 +43,33 @@ export default async function ForBusinessesPage() {
           >
             {business ? 'Go to your dashboard' : 'Get started free'}
           </Link>
+
+          <ul className="mx-auto mt-8 grid max-w-xl gap-x-6 gap-y-2 text-left text-sm text-muted sm:grid-cols-2">
+            {[
+              'Registration is free',
+              'Business profiles are free',
+              'Browsing opportunities is free',
+              '5 free new customer conversations/mo',
+              'Relevant opportunity alerts available',
+              'No commission on completed jobs',
+              'No hidden fees',
+              'No guaranteed customers or bookings',
+            ].map((item) => (
+              <li key={item} className="flex items-start gap-2">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                {item}
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
       <section className="mx-auto max-w-4xl px-6 py-14">
-        <div className="grid gap-6 sm:grid-cols-3">
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { icon: Search, title: 'Browse for free', body: 'See every open request in your service area — no account required to look.' },
             { icon: MessageSquare, title: 'Message directly', body: 'Reach out to customers yourself. 5 new customer conversations a month, free.' },
+            { icon: Bell, title: 'Get notified of matches', body: 'Turn on alerts and we\u2019ll let you know when a new request matches your services and area.' },
             { icon: Zap, title: 'Upgrade only if you want more', body: 'Need more than 5 a month? Upgrade any time — there\u2019s never a per-job fee.' },
           ].map(({ icon: Icon, title, body }) => (
             <div key={title}>

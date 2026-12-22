@@ -16,6 +16,27 @@ const FREQUENCIES: { value: string; label: string }[] = [
   { value: 'not_sure', label: 'Not sure yet' },
 ]
 
+// Property size as a quick single pick rather than separate bed/bath
+// counters — keeps this a required field without slowing the form down.
+// Stored in the same `bedrooms` column; bathrooms stays an optional detail.
+const PROPERTY_SIZES: { value: string; label: string }[] = [
+  { value: '0', label: 'Studio' },
+  { value: '1', label: '1 bed' },
+  { value: '2', label: '2 bed' },
+  { value: '3', label: '3 bed' },
+  { value: '4', label: '4+ bed' },
+]
+
+// `preferred_date` is a free-text column, so a timeframe label fits it
+// without a schema change — nothing downstream parses it as a real date.
+const TIMEFRAMES: { value: string; label: string }[] = [
+  { value: 'ASAP', label: 'As soon as possible' },
+  { value: 'This week', label: 'This week' },
+  { value: 'Within 2 weeks', label: 'Within 2 weeks' },
+  { value: 'This month', label: 'This month' },
+  { value: 'Flexible', label: 'Flexible / no rush' },
+]
+
 interface DraftFields {
   categoryId: string
   zip: string
@@ -157,6 +178,53 @@ export default function PostRequestForm({ categories, isAuthed }: { categories: 
         </div>
       </div>
 
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label htmlFor="bedrooms" className="mb-1 block text-xs font-medium text-muted">
+            Property size
+          </label>
+          <select
+            id="bedrooms"
+            name="bedrooms"
+            required
+            value={fields.bedrooms}
+            onChange={(e) => update('bedrooms', e.target.value)}
+            className="field-input"
+          >
+            <option value="" disabled>
+              Select size
+            </option>
+            {PROPERTY_SIZES.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="preferredDate" className="mb-1 block text-xs font-medium text-muted">
+            Preferred timeframe
+          </label>
+          <select
+            id="preferredDate"
+            name="preferredDate"
+            required
+            value={fields.preferredDate}
+            onChange={(e) => update('preferredDate', e.target.value)}
+            className="field-input"
+          >
+            <option value="" disabled>
+              Select timeframe
+            </option>
+            {TIMEFRAMES.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
       <button
         type="button"
         onClick={() => setShowMore((v) => !v)}
@@ -168,7 +236,7 @@ export default function PostRequestForm({ categories, isAuthed }: { categories: 
 
       {showMore && (
         <div className="space-y-4 rounded-card border border-line bg-panel/60 p-4">
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <div>
               <label htmlFor="propertyType" className="mb-1 block text-xs font-medium text-muted">
                 Property type
@@ -188,23 +256,8 @@ export default function PostRequestForm({ categories, isAuthed }: { categories: 
               </select>
             </div>
             <div>
-              <label htmlFor="bedrooms" className="mb-1 block text-xs font-medium text-muted">
-                Bedrooms
-              </label>
-              <input
-                id="bedrooms"
-                name="bedrooms"
-                type="number"
-                min={0}
-                max={20}
-                value={fields.bedrooms}
-                onChange={(e) => update('bedrooms', e.target.value)}
-                className="field-input"
-              />
-            </div>
-            <div>
               <label htmlFor="bathrooms" className="mb-1 block text-xs font-medium text-muted">
-                Bathrooms
+                Bathrooms (optional)
               </label>
               <input
                 id="bathrooms"
@@ -219,35 +272,20 @@ export default function PostRequestForm({ categories, isAuthed }: { categories: 
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="preferredDate" className="mb-1 block text-xs font-medium text-muted">
-                Preferred date (optional)
-              </label>
-              <input
-                id="preferredDate"
-                name="preferredDate"
-                type="date"
-                value={fields.preferredDate}
-                onChange={(e) => update('preferredDate', e.target.value)}
-                className="field-input"
-              />
-            </div>
-            <div>
-              <label htmlFor="budgetDollars" className="mb-1 block text-xs font-medium text-muted">
-                Budget (optional)
-              </label>
-              <input
-                id="budgetDollars"
-                name="budgetDollars"
-                type="number"
-                min={0}
-                placeholder="$"
-                value={fields.budgetDollars}
-                onChange={(e) => update('budgetDollars', e.target.value)}
-                className="field-input"
-              />
-            </div>
+          <div>
+            <label htmlFor="budgetDollars" className="mb-1 block text-xs font-medium text-muted">
+              Budget (optional)
+            </label>
+            <input
+              id="budgetDollars"
+              name="budgetDollars"
+              type="number"
+              min={0}
+              placeholder="$"
+              value={fields.budgetDollars}
+              onChange={(e) => update('budgetDollars', e.target.value)}
+              className="field-input"
+            />
           </div>
 
           <label className="flex items-center gap-2 text-sm text-ink">

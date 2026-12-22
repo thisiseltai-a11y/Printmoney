@@ -14,6 +14,8 @@ import {
   ClipboardList,
   MessageSquare,
   CheckCircle2,
+  Search,
+  PlusCircle,
 } from 'lucide-react'
 import { getCategoriesForIndustry } from '@/lib/categories'
 import { getRecentActiveRequests } from '@/lib/cleaningRequests'
@@ -26,7 +28,6 @@ import {
   SITE_SUBTAGLINE,
   LAUNCH_MARKET_NAME,
 } from '@/config/site'
-import HeroZipForm from '@/components/home/HeroZipForm'
 
 export const metadata: Metadata = {
   title: `${SITE_NAME} — Find trusted cleaning help near you`,
@@ -83,10 +84,30 @@ export default async function HomePage() {
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-base text-muted sm:text-lg">{SITE_SUBTAGLINE}</p>
 
-          <div className="mt-8 flex justify-center">
-            <HeroZipForm />
+          <div className="mx-auto mt-8 grid max-w-2xl gap-3 sm:grid-cols-3">
+            <Link
+              href="/cleaners"
+              className="flex h-12 items-center justify-center gap-2 rounded-sm border border-line bg-white px-5 text-sm font-semibold text-ink transition hover:border-accent/50"
+            >
+              <Search className="h-4 w-4" />
+              Find cleaners
+            </Link>
+            <Link
+              href="/post-request"
+              className="flex h-12 items-center justify-center gap-2 rounded-sm bg-accent px-5 text-sm font-semibold text-white transition hover:opacity-90"
+            >
+              <PlusCircle className="h-4 w-4" />
+              Post a request
+            </Link>
+            <Link
+              href="/for-businesses"
+              className="flex h-12 items-center justify-center gap-2 rounded-sm bg-ink px-5 text-sm font-semibold text-white transition hover:opacity-90"
+            >
+              <Briefcase className="h-4 w-4" />
+              Find customers
+            </Link>
           </div>
-          <p className="mt-3 text-xs text-muted/80">
+          <p className="mt-4 text-xs text-muted/80">
             Free for customers. No bidding wars, no spam calls — businesses reach out to you directly.
           </p>
         </div>

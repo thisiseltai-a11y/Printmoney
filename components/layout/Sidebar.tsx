@@ -63,6 +63,7 @@ function SidebarContent({
     { href: '/', label: 'Home', icon: Home },
     { href: '/cleaners', label: 'Find cleaners', icon: Search },
     { href: '/post-request', label: 'Post a request', icon: PlusCircle },
+    { href: '/for-businesses', label: 'For businesses', icon: Briefcase },
   ]
   const businessItems = [
     { href: '/opportunities', label: 'Opportunities', icon: Briefcase },

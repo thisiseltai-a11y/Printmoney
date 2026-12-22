@@ -41,9 +41,18 @@ export default async function CleanersDirectoryPage({
               ? 'No businesses match those filters yet.'
               : `Cleaning businesses in ${LAUNCH_MARKET_NAME} are joining now — check back soon.`}
           </p>
-          <Link href="/for-businesses" className="mt-3 inline-block rounded-sm border border-line px-4 py-2 text-sm font-semibold text-ink hover:border-accent/50">
-            Are you a cleaning business? List yours free
-          </Link>
+          <p className="mt-3 text-sm text-ink">
+            Don&apos;t see what you&apos;re looking for? Post a cleaning request for free and give local
+            professionals a chance to connect with you.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+            <Link href="/post-request" className="inline-block rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
+              Post a request
+            </Link>
+            <Link href="/for-businesses" className="inline-block rounded-sm border border-line px-4 py-2 text-sm font-semibold text-ink hover:border-accent/50">
+              Are you a cleaning business? List yours free
+            </Link>
+          </div>
         </div>
       ) : (
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

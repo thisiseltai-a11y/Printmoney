@@ -1,11 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { Bookmark, MapPin } from 'lucide-react'
+import { Bookmark, MapPin, Users } from 'lucide-react'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { getBusinessProfileByUserId } from '@/lib/businesses'
 import { listActiveRequests } from '@/lib/cleaningRequests'
 import { getSavedRequestIds } from '@/lib/savedOpportunities'
+import { getConversationCountsByRequestIds } from '@/lib/messaging'
 import { getCategoriesByIds } from '@/lib/categories'
 import { SITE_NAME } from '@/config/site'
 import { toggleSaved } from './actions'
@@ -26,6 +27,14 @@ function timeAgo(iso: string): string {
   if (seconds < 3600) return `${Math.max(1, Math.floor(seconds / 60))}m ago`
   if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`
   return `${Math.floor(seconds / 86400)}d ago`
+}
+
+function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+function formatBudget(cents: number): string {
+  return `$${Math.round(cents / 100).toLocaleString()}`
 }
 
 export default async function OpportunitiesPage({
@@ -60,6 +69,7 @@ export default async function OpportunitiesPage({
 
   const categoryMap = await getCategoriesByIds(sorted.map((r) => r.categoryId))
   const savedIds = await getSavedRequestIds(business.id)
+  const contactCounts = await getConversationCountsByRequestIds(sorted.map((r) => r.id))
 
   function withParam(key: string, value: string | null) {
     const params = new URLSearchParams()
@@ -99,18 +109,41 @@ export default async function OpportunitiesPage({
 
       {sorted.length === 0 ? (
         <div className="mt-6 rounded-card border border-dashed border-line bg-white p-8 text-center">
-          <p className="text-sm text-muted">No open requests match right now. Check back soon, or widen your filters.</p>
+          <p className="text-sm text-ink">
+            New cleaning opportunities will appear here as customers in your area post requests. We&apos;ll notify
+            you when something matches your services.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm">
+            <Link href="/business/profile" className="font-medium text-accent hover:underline">
+              Complete your profile
+            </Link>
+            <Link href="/business/profile" className="font-medium text-accent hover:underline">
+              Set your service area
+            </Link>
+            <Link href="/account" className="font-medium text-accent hover:underline">
+              Enable notifications
+            </Link>
+            <Link href={`/businesses/${business.id}`} className="font-medium text-accent hover:underline">
+              Share your profile
+            </Link>
+          </div>
         </div>
       ) : (
         <div className="mt-6 space-y-3">
           {sorted.map((r) => {
             const category = categoryMap.get(r.categoryId)
             const saved = savedIds.has(r.id)
+            const contacted = contactCounts.get(r.id) ?? 0
             return (
-              <div key={r.id} className="rounded-card border border-line bg-white p-4">
+              <div key={r.id} className="card-lift rounded-card border border-line bg-white p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-sm font-semibold text-ink">{category?.name ?? 'Cleaning'}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-semibold text-ink">{category?.name ?? 'Cleaning'}</p>
+                      <span className="rounded-full bg-accentSoft px-2 py-0.5 text-[11px] font-medium text-accent">
+                        Available
+                      </span>
+                    </div>
                     <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted">
                       <span className="flex items-center gap-1">
                         <MapPin className="h-3 w-3" />
@@ -118,8 +151,15 @@ export default async function OpportunitiesPage({
                       </span>
                       <span>{FREQUENCY_LABELS[r.frequency] ?? r.frequency}</span>
                       {r.bedrooms != null && <span>{r.bedrooms} bd{r.bathrooms != null ? ` / ${r.bathrooms} ba` : ''}</span>}
-                      <span>Posted {timeAgo(r.publishedAt)}</span>
+                      {r.budgetCents != null && <span>Budget ~{formatBudget(r.budgetCents)}</span>}
+                      <span title={formatDate(r.publishedAt)}>Posted {timeAgo(r.publishedAt)}</span>
                     </p>
+                    {contacted > 0 && (
+                      <p className="mt-1 flex items-center gap-1 text-xs text-muted">
+                        <Users className="h-3 w-3" />
+                        {contacted} business{contacted === 1 ? '' : 'es'} already reached out
+                      </p>
+                    )}
                   </div>
                   <form action={toggleSaved}>
                     <input type="hidden" name="requestId" value={r.id} />
