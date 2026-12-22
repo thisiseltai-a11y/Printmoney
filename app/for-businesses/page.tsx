@@ -82,6 +82,11 @@ export default async function ForBusinessesPage() {
                 </div>
               ))}
             </div>
+            <p className="mt-6 text-center text-sm">
+              <Link href="/pricing" className="font-medium text-accent hover:underline">
+                See full pricing details
+              </Link>
+            </p>
           </div>
         </section>
       )}

@@ -1,8 +1,11 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/supabase/server'
+import Link from 'next/link'
 import { getUsername } from '@/lib/userProfiles'
 import { getNotificationPreferences } from '@/lib/notifications'
+import { getBusinessProfileByUserId } from '@/lib/businesses'
+import { getEffectivePlan } from '@/lib/subscriptions'
 import { signOut } from '../(auth)/actions'
 import { setUsername, updateNotificationSettings, unsubscribeFromAllEmail } from './actions'
 import { SITE_NAME } from '@/config/site'
@@ -16,7 +19,12 @@ export default async function AccountPage({
 }) {
   const user = await getCurrentUser()
   if (!user) redirect('/login')
-  const [username, notificationPrefs] = await Promise.all([getUsername(user.id), getNotificationPreferences(user.id)])
+  const [username, notificationPrefs, business] = await Promise.all([
+    getUsername(user.id),
+    getNotificationPreferences(user.id),
+    getBusinessProfileByUserId(user.id),
+  ])
+  const effectivePlan = business ? await getEffectivePlan(business.id) : null
 
   return (
     <div className="mx-auto max-w-lg px-6 py-16">
@@ -27,9 +35,19 @@ export default async function AccountPage({
         <p className="mt-1 text-sm text-ink">{user.email}</p>
 
         <p className="mt-4 text-xs font-medium uppercase tracking-wide text-muted/70">Plan</p>
-        <p className="mt-1 text-sm text-ink">
-          Free <span className="text-muted">— paid plans aren&apos;t available yet</span>
-        </p>
+        {business ? (
+          <p className="mt-1 text-sm text-ink">
+            {effectivePlan?.plan.name}
+            {effectivePlan?.isComplimentary && <span className="text-muted"> — complimentary</span>}{' '}
+            <Link href="/pricing" className="text-accent hover:underline">
+              Manage plan
+            </Link>
+          </p>
+        ) : (
+          <p className="mt-1 text-sm text-ink">
+            Free <span className="text-muted">— plans apply to businesses only</span>
+          </p>
+        )}
       </div>
 
       <div className="mt-6 rounded-card border border-line bg-panel p-5">
