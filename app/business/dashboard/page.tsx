@@ -100,6 +100,12 @@ export default async function BusinessDashboardPage({
           <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-panel">
             <div className="h-full bg-accent" style={{ width: `${usagePct}%` }} />
           </div>
+          {effectivePlan.isComplimentary && effectivePlan.complimentaryUntil && (
+            <p className="mt-2 text-xs text-muted">
+              Complimentary access until {new Date(effectivePlan.complimentaryUntil).toLocaleDateString()} — no card
+              on file, nothing charges automatically after that date.
+            </p>
+          )}
           <Link href="/pricing" className="mt-2 inline-block text-sm font-medium text-accent hover:underline">
             {effectivePlan.isComplimentary ? 'View plans' : 'Upgrade'}
           </Link>

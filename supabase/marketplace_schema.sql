@@ -369,6 +369,44 @@ create table if not exists conversation_usage (
 );
 alter table conversation_usage enable row level security;
 
+-- Atomic conversation-allowance consume: a single UPDATE with a WHERE
+-- guard is one statement, so Postgres's row lock serializes concurrent
+-- callers for the same (business_id, month) — the second caller's UPDATE
+-- blocks until the first commits, then re-reads the already-incremented
+-- used_count, so two simultaneous requests can't both slip through at
+-- the limit (lib/messaging.ts's tryConsumeAllowance used to do a
+-- read-then-write in application code, which could not guarantee this).
+create or replace function consume_conversation_allowance(p_business_id bigint, p_month text, p_limit integer)
+returns boolean as $$
+declare
+  v_used integer;
+begin
+  insert into conversation_usage (business_id, month, used_count)
+  values (p_business_id, p_month, 0)
+  on conflict (business_id, month) do nothing;
+
+  update conversation_usage
+  set used_count = used_count + 1
+  where business_id = p_business_id
+    and month = p_month
+    and used_count < p_limit
+  returning used_count into v_used;
+
+  return v_used is not null;
+end;
+$$ language plpgsql;
+
+-- Accounts created while browsing with the internal-traffic cookie set
+-- (lib/admin.ts's INTERNAL_TRAFFIC_COOKIE) or signing up with an admin
+-- email — lets the admin funnel (lib/adminMarketplace.ts) exclude test
+-- activity from every table that doesn't carry its own is_internal
+-- column, by excluding rows owned by these user ids.
+create table if not exists internal_users (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table internal_users enable row level security;
+
 -- ── Platform-wide admin-togglable settings ──────────────────────────────
 -- One row per key instead of a table per setting — incoming-message
 -- monetization mode ('A'/'B'), request expiry window, reconfirmation

@@ -8,6 +8,7 @@ import { getSupabase, dbConfigured } from './supabase'
 import { getMonetizationMode } from './platformSettings'
 import { getEffectivePlan } from './subscriptions'
 import { isBlocked } from './trustSafety'
+import { getRequestById } from './cleaningRequests'
 
 export interface Conversation {
   id: number
@@ -69,33 +70,24 @@ async function consumesAllowance(initiatedBy: 'business' | 'consumer'): Promise<
   return initiatedBy === 'business'
 }
 
-// Atomically checks + increments the business's monthly usage, returning
-// whether a unit was available. A real race (two tabs starting a
-// conversation at the exact same instant) could in principle both read
-// the same pre-increment count; acceptable here since going one or two
-// over the monthly allowance in that rare case is a far smaller problem
-// than the complexity of a transactional RPC for this MVP — flagged for a
-// real DB constraint/RPC if usage ever gets close to that scale.
+// Atomically checks + increments the business's monthly usage via the
+// consume_conversation_allowance Postgres function (marketplace_schema.sql)
+// — a single UPDATE with a WHERE guard, so two simultaneous callers for the
+// same business+month genuinely can't both get through at the limit (the
+// second's UPDATE blocks on the row lock until the first commits, then
+// re-reads the already-incremented count).
 async function tryConsumeAllowance(businessId: number): Promise<boolean> {
   const supabase = getSupabase()
   const { plan } = await getEffectivePlan(businessId)
   const month = currentMonthKey()
 
-  const { data: usageRow } = await supabase
-    .from('conversation_usage')
-    .select('used_count')
-    .eq('business_id', businessId)
-    .eq('month', month)
-    .maybeSingle()
-
-  const used = usageRow?.used_count ?? 0
-  if (used >= plan.monthlyConversationAllowance) return false
-
-  await supabase.from('conversation_usage').upsert(
-    { business_id: businessId, month, used_count: used + 1 },
-    { onConflict: 'business_id,month' }
-  )
-  return true
+  const { data, error } = await supabase.rpc('consume_conversation_allowance', {
+    p_business_id: businessId,
+    p_month: month,
+    p_limit: plan.monthlyConversationAllowance,
+  })
+  if (error) throw new MessagingError(error.message)
+  return data === true
 }
 
 export async function getConversation(requestId: number, businessId: number): Promise<Conversation | null> {
@@ -127,6 +119,14 @@ export async function getOrCreateConversation(
   if (!dbConfigured()) throw new MessagingError('Marketplace database is not configured.')
   const existing = await getConversation(requestId, businessId)
   if (existing) return existing
+
+  // Only gates brand-new conversations — an existing one (above) stays
+  // reachable even after the request closes/expires, so a business never
+  // loses access to a conversation it already paid an allowance unit for.
+  const request = await getRequestById(requestId)
+  if (!request || (request.status !== 'active' && request.status !== 'pending_reconfirmation')) {
+    throw new MessagingError('This request is no longer accepting new messages.')
+  }
 
   const supabase = getSupabase()
   const { data: businessRow } = await supabase.from('business_profiles').select('user_id').eq('id', businessId).maybeSingle()

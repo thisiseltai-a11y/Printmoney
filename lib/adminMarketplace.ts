@@ -67,6 +67,7 @@ export async function updateSubscriptionPlanPricing(
 export interface FunnelMetrics {
   visitors: number
   registrations: number
+  consumerRegistrations: number
   requestsPublished: number
   businessesRegistered: number
   conversationsStarted: number
@@ -82,6 +83,30 @@ export interface FunnelMetrics {
   mrrCents: number
 }
 
+// internal_users (marketplace_schema.sql) holds every account created
+// under the internal-traffic cookie or an admin email (app/(auth)/actions.ts's
+// markInternalIfNeeded) — used below to exclude test/admin activity from
+// every count, since most of these tables have no is_internal column of
+// their own to filter on directly.
+async function getInternalIds(): Promise<{ userIds: string[]; businessIds: number[] }> {
+  const supabase = getSupabase()
+  const { data: internalUsers } = await supabase.from('internal_users').select('user_id')
+  const userIds = (internalUsers ?? []).map((r) => r.user_id as string)
+  if (userIds.length === 0) return { userIds: [], businessIds: [] }
+  const { data: internalBusinesses } = await supabase.from('business_profiles').select('id').in('user_id', userIds)
+  return { userIds, businessIds: (internalBusinesses ?? []).map((r) => r.id as number) }
+}
+
+// Applies a "not in (...)" exclusion for a list of ids, only when there
+// are any — PostgREST's .not(col, 'in', ...) needs a non-empty list. Typed
+// loosely on purpose: Supabase's query builder generics blow up
+// ("type instantiation excessively deep") under a precise generic
+// constraint here, and this helper's whole contract is just "it has .not()".
+function excludeIds<T>(query: T, column: string, ids: Array<string | number>): T {
+  if (ids.length === 0) return query
+  return (query as { not: (c: string, o: string, v: string) => T }).not(column, 'in', `(${ids.join(',')})`)
+}
+
 // "Distinguish confirmed from inferred" — every number here is a direct
 // count from a table, not a derived estimate, EXCEPT
 // customersAcquiredSelfReported, which is explicitly labeled as
@@ -92,6 +117,7 @@ export async function getFunnelMetrics(sinceDays = 30): Promise<FunnelMetrics> {
   const empty: FunnelMetrics = {
     visitors: 0,
     registrations: 0,
+    consumerRegistrations: 0,
     requestsPublished: 0,
     businessesRegistered: 0,
     conversationsStarted: 0,
@@ -109,6 +135,7 @@ export async function getFunnelMetrics(sinceDays = 30): Promise<FunnelMetrics> {
   if (!dbConfigured()) return empty
   const supabase = getSupabase()
   const since = new Date(Date.now() - sinceDays * 24 * 60 * 60 * 1000).toISOString()
+  const { userIds: internalUserIds, businessIds: internalBusinessIds } = await getInternalIds()
 
   const [
     visitorRows,
@@ -134,18 +161,92 @@ export async function getFunnelMetrics(sinceDays = 30): Promise<FunnelMetrics> {
       .gte('created_at', since)
       .or('is_admin.is.null,is_admin.eq.false')
       .or('is_internal.is.null,is_internal.eq.false'),
-    supabase.from('analytics_events').select('id', { count: 'exact', head: true }).eq('event_type', 'signup_completed').gte('created_at', since),
-    supabase.from('cleaning_requests').select('id', { count: 'exact', head: true }).gte('published_at', since),
-    supabase.from('business_profiles').select('id', { count: 'exact', head: true }).gte('created_at', since),
-    supabase.from('conversations').select('id', { count: 'exact', head: true }).gte('created_at', since),
-    supabase.from('conversations').select('id', { count: 'exact', head: true }).eq('initiated_by', 'business').gte('created_at', since),
-    supabase.from('conversations').select('id', { count: 'exact', head: true }).not('customer_acquired_at', 'is', null).gte('created_at', since),
-    supabase.from('business_subscriptions').select('business_id', { count: 'exact', head: true }).gt('complimentary_until', new Date().toISOString()),
-    supabase.from('cleaning_requests').select('id', { count: 'exact', head: true }).eq('status', 'active'),
-    supabase.from('cleaning_requests').select('id', { count: 'exact', head: true }).eq('status', 'completed').gte('published_at', since),
-    supabase.from('cleaning_requests').select('id').gte('published_at', since),
-    supabase.from('conversations').select('request_id').gte('created_at', since),
-    supabase.from('business_profiles').select('logo_url, description, category_ids, zip'),
+    excludeIds(
+      supabase
+        .from('analytics_events')
+        .select('id', { count: 'exact', head: true })
+        .eq('event_type', 'signup_completed')
+        .gte('created_at', since)
+        .or('is_admin.is.null,is_admin.eq.false')
+        .or('is_internal.is.null,is_internal.eq.false'),
+      'user_id',
+      internalUserIds
+    ),
+    excludeIds(
+      supabase.from('cleaning_requests').select('id', { count: 'exact', head: true }).gte('published_at', since),
+      'consumer_id',
+      internalUserIds
+    ),
+    excludeIds(
+      supabase.from('business_profiles').select('id', { count: 'exact', head: true }).gte('created_at', since),
+      'user_id',
+      internalUserIds
+    ),
+    excludeIds(
+      excludeIds(
+        supabase.from('conversations').select('id', { count: 'exact', head: true }).gte('created_at', since),
+        'consumer_id',
+        internalUserIds
+      ),
+      'business_id',
+      internalBusinessIds
+    ),
+    excludeIds(
+      excludeIds(
+        supabase
+          .from('conversations')
+          .select('id', { count: 'exact', head: true })
+          .eq('initiated_by', 'business')
+          .gte('created_at', since),
+        'consumer_id',
+        internalUserIds
+      ),
+      'business_id',
+      internalBusinessIds
+    ),
+    excludeIds(
+      excludeIds(
+        supabase
+          .from('conversations')
+          .select('id', { count: 'exact', head: true })
+          .not('customer_acquired_at', 'is', null)
+          .gte('created_at', since),
+        'consumer_id',
+        internalUserIds
+      ),
+      'business_id',
+      internalBusinessIds
+    ),
+    excludeIds(
+      supabase.from('business_subscriptions').select('business_id', { count: 'exact', head: true }).gt('complimentary_until', new Date().toISOString()),
+      'business_id',
+      internalBusinessIds
+    ),
+    excludeIds(
+      supabase.from('cleaning_requests').select('id', { count: 'exact', head: true }).eq('status', 'active'),
+      'consumer_id',
+      internalUserIds
+    ),
+    excludeIds(
+      supabase.from('cleaning_requests').select('id', { count: 'exact', head: true }).eq('status', 'completed').gte('published_at', since),
+      'consumer_id',
+      internalUserIds
+    ),
+    excludeIds(
+      supabase.from('cleaning_requests').select('id').gte('published_at', since),
+      'consumer_id',
+      internalUserIds
+    ),
+    excludeIds(
+      excludeIds(supabase.from('conversations').select('request_id').gte('created_at', since), 'consumer_id', internalUserIds),
+      'business_id',
+      internalBusinessIds
+    ),
+    excludeIds(
+      supabase.from('business_profiles').select('logo_url, description, category_ids, zip'),
+      'id',
+      internalBusinessIds
+    ),
     supabase
       .from('analytics_events')
       .select('id', { count: 'exact', head: true })
@@ -154,11 +255,15 @@ export async function getFunnelMetrics(sinceDays = 30): Promise<FunnelMetrics> {
       .gte('created_at', since)
       .or('is_admin.is.null,is_admin.eq.false')
       .or('is_internal.is.null,is_internal.eq.false'),
-    supabase
-      .from('business_subscriptions')
-      .select('status, subscription_plans(price_cents)')
-      .eq('status', 'active')
-      .not('stripe_subscription_id', 'is', null),
+    excludeIds(
+      supabase
+        .from('business_subscriptions')
+        .select('status, subscription_plans(price_cents)')
+        .eq('status', 'active')
+        .not('stripe_subscription_id', 'is', null),
+      'business_id',
+      internalBusinessIds
+    ),
   ])
 
   const publishedIds = new Set((publishedRequestIds.data ?? []).map((r) => r.id))
@@ -176,6 +281,11 @@ export async function getFunnelMetrics(sinceDays = 30): Promise<FunnelMetrics> {
   return {
     visitors: new Set((visitorRows.data ?? []).map((r) => r.visitor_id)).size,
     registrations: registrations.count ?? 0,
+    // Approximation: total signups in the window minus businesses created in
+    // the same window. A business that signed up in an earlier window and
+    // only created its profile now is miscounted, but this is still a real
+    // improvement over lumping consumer+business signups into one number.
+    consumerRegistrations: Math.max(0, (registrations.count ?? 0) - (businesses.count ?? 0)),
     requestsPublished: requests.count ?? 0,
     businessesRegistered: businesses.count ?? 0,
     conversationsStarted: conversations.count ?? 0,
@@ -206,10 +316,11 @@ export interface ZipMarketRow {
 export async function getZipMarketBreakdown(): Promise<ZipMarketRow[]> {
   if (!dbConfigured()) return []
   const supabase = getSupabase()
+  const { userIds: internalUserIds, businessIds: internalBusinessIds } = await getInternalIds()
 
   const [requestRows, businessRows] = await Promise.all([
-    supabase.from('cleaning_requests').select('zip').eq('status', 'active'),
-    supabase.from('business_profiles').select('zip'),
+    excludeIds(supabase.from('cleaning_requests').select('zip').eq('status', 'active'), 'consumer_id', internalUserIds),
+    excludeIds(supabase.from('business_profiles').select('zip'), 'id', internalBusinessIds),
   ])
 
   const requestCounts = new Map<string, number>()

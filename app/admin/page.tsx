@@ -29,7 +29,8 @@ export default async function AdminOverviewPage() {
         </p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Stat label="Visitors" value={funnel.visitors} />
-          <Stat label="Registrations" value={funnel.registrations} />
+          <Stat label="Total registrations" value={funnel.registrations} />
+          <Stat label="Consumer registrations" value={funnel.consumerRegistrations} note="approx.: total minus businesses" />
           <Stat label="Requests published" value={funnel.requestsPublished} />
           <Stat label="Businesses registered" value={funnel.businessesRegistered} />
           <Stat label="Conversations started" value={funnel.conversationsStarted} />

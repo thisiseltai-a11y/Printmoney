@@ -67,7 +67,7 @@ async function recordSignupEvent(userId: string, email: string | null) {
 // Shared by signup() and completeProfile() below — both insert the exact
 // same row shape once a username is known, just reached via two different
 // paths (password signup vs. finishing a Google sign-in).
-async function insertUserProfile(userId: string, username: string, avatarUrl: string | null) {
+async function insertUserProfile(userId: string, username: string, avatarUrl: string | null, email: string | null) {
   const admin = getSupabase()
   const attribution = readAttribution()
   await admin.from('user_profiles').insert({
@@ -78,6 +78,23 @@ async function insertUserProfile(userId: string, username: string, avatarUrl: st
     signup_utm_medium: attribution.medium,
     signup_utm_campaign: attribution.campaign,
   })
+  await markInternalIfNeeded(userId, email)
+}
+
+// Tags the account in internal_users the moment it's created, if it was
+// created under the internal-traffic cookie or with an admin email — so
+// every admin funnel number (lib/adminMarketplace.ts) can exclude test
+// activity by this user from here on, with no per-table schema change.
+// Best-effort: never blocks a real signup.
+async function markInternalIfNeeded(userId: string, email: string | null) {
+  const internalCookie = cookies().get(INTERNAL_TRAFFIC_COOKIE)?.value
+  if (!isInternalTraffic(internalCookie, email)) return
+  try {
+    const admin = getSupabase()
+    await admin.from('internal_users').upsert({ user_id: userId }, { onConflict: 'user_id' })
+  } catch {
+    // best-effort — see comment above
+  }
 }
 
 async function usernameTaken(username: string): Promise<boolean> {
@@ -137,7 +154,7 @@ export async function completeProfile(formData: FormData) {
 
   if (dbConfigured()) {
     const avatarUrl = (user.user_metadata?.avatar_url as string | undefined) || null
-    await insertUserProfile(user.id, username, avatarUrl)
+    await insertUserProfile(user.id, username, avatarUrl, user.email ?? null)
     await recordSignupEvent(user.id, user.email ?? null)
   }
 
@@ -198,7 +215,7 @@ export async function signup(formData: FormData) {
   }
 
   if (dbConfigured()) {
-    await insertUserProfile(data.user.id, username, null)
+    await insertUserProfile(data.user.id, username, null, data.user.email ?? null)
   }
   await recordSignupEvent(data.user.id, data.user.email ?? null)
 
