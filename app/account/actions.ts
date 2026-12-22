@@ -6,6 +6,7 @@ import { getCurrentUser } from '@/lib/supabase/server'
 import { getSupabase, dbConfigured } from '@/lib/supabase'
 import { isValidUsername } from '@/lib/username'
 import { updateNotificationPreferences, unsubscribeFromEmail } from '@/lib/notifications'
+import { unblockUser } from '@/lib/trustSafety'
 
 // Repairs the gap where an account has no `user_profiles` row (signup
 // ran before that table existed, or its insert failed silently) — the
@@ -58,4 +59,13 @@ export async function unsubscribeFromAllEmail() {
   await unsubscribeFromEmail(user.id)
   revalidatePath('/account')
   redirect('/account?notifications_updated=1')
+}
+
+export async function unblockUserAction(formData: FormData) {
+  const user = await getCurrentUser()
+  if (!user) redirect('/login')
+
+  const otherUserId = String(formData.get('userId') || '')
+  if (otherUserId) await unblockUser(user.id, otherUserId)
+  revalidatePath('/account')
 }

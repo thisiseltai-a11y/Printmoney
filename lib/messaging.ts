@@ -7,6 +7,7 @@
 import { getSupabase, dbConfigured } from './supabase'
 import { getMonetizationMode } from './platformSettings'
 import { getEffectivePlan } from './subscriptions'
+import { isBlocked } from './trustSafety'
 
 export interface Conversation {
   id: number
@@ -128,6 +129,11 @@ export async function getOrCreateConversation(
   if (existing) return existing
 
   const supabase = getSupabase()
+  const { data: businessRow } = await supabase.from('business_profiles').select('user_id').eq('id', businessId).maybeSingle()
+  if (businessRow && (await isBlocked(consumerId, businessRow.user_id))) {
+    throw new MessagingError('This conversation can\u2019t be started.')
+  }
+
   const chargeable = await consumesAllowance(initiatedBy)
 
   if (chargeable) {
@@ -175,6 +181,11 @@ export async function sendMessage(conversationId: number, senderId: string, body
   const { data: business } = await supabase.from('business_profiles').select('user_id').eq('id', conversation.businessId).maybeSingle()
   const isParticipant = senderId === conversation.consumerId || senderId === business?.user_id
   if (!isParticipant) throw new MessagingError('You are not part of this conversation.')
+
+  const otherUserId = senderId === conversation.consumerId ? business?.user_id : conversation.consumerId
+  if (otherUserId && (await isBlocked(senderId, otherUserId))) {
+    throw new MessagingError('You can\u2019t message this person.')
+  }
 
   const { data, error } = await supabase
     .from('messages')

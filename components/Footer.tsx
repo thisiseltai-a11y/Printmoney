@@ -17,6 +17,9 @@ export default function Footer() {
             <Link href="/privacy" className="transition hover:text-ink">
               Privacy
             </Link>
+            <Link href="/community-guidelines" className="transition hover:text-ink">
+              Community guidelines
+            </Link>
           </div>
         </div>
         <p className="mt-4 text-center text-xs text-muted/70 sm:text-left">

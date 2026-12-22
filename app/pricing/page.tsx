@@ -6,7 +6,11 @@ import { getBusinessProfileByUserId } from '@/lib/businesses'
 import { getEffectivePlan, getSubscriptionPlans } from '@/lib/subscriptions'
 import { SITE_NAME } from '@/config/site'
 
-export const metadata: Metadata = { title: `Pricing: ${SITE_NAME}` }
+export const metadata: Metadata = {
+  title: `Pricing: ${SITE_NAME}`,
+  description: `Simple, honest pricing for cleaning businesses. Free to start, upgrade for more customer conversations.`,
+  alternates: { canonical: '/pricing' },
+}
 export const dynamic = 'force-dynamic'
 
 function formatPrice(cents: number): string {

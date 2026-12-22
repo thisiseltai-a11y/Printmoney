@@ -10,7 +10,12 @@ export const dynamic = 'force-dynamic'
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const business = await getBusinessProfileById(Number(params.id))
-  return { title: business ? `${business.businessName}: ${SITE_NAME}` : `Business not found: ${SITE_NAME}` }
+  if (!business) return { title: `Business not found: ${SITE_NAME}` }
+  return {
+    title: `${business.businessName}: ${SITE_NAME}`,
+    description: business.description?.slice(0, 160) || `${business.businessName} on ${SITE_NAME} — serving ${business.zip} and nearby areas.`,
+    alternates: { canonical: `/businesses/${params.id}` },
+  }
 }
 
 export default async function BusinessProfilePage({ params }: { params: { id: string } }) {

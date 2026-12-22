@@ -6,8 +6,11 @@ import { getUsername } from '@/lib/userProfiles'
 import { getNotificationPreferences } from '@/lib/notifications'
 import { getBusinessProfileByUserId } from '@/lib/businesses'
 import { getEffectivePlan } from '@/lib/subscriptions'
+import { listBlockedUserIds } from '@/lib/trustSafety'
+import { getUsernamesByIds } from '@/lib/userProfiles'
+import { getSupabase, dbConfigured } from '@/lib/supabase'
 import { signOut } from '../(auth)/actions'
-import { setUsername, updateNotificationSettings, unsubscribeFromAllEmail } from './actions'
+import { setUsername, updateNotificationSettings, unsubscribeFromAllEmail, unblockUserAction } from './actions'
 import { SITE_NAME } from '@/config/site'
 
 export const metadata: Metadata = { title: `Account: ${SITE_NAME}` }
@@ -25,6 +28,18 @@ export default async function AccountPage({
     getBusinessProfileByUserId(user.id),
   ])
   const effectivePlan = business ? await getEffectivePlan(business.id) : null
+
+  const blockedIds = await listBlockedUserIds(user.id)
+  const blockedUsernames = blockedIds.length ? await getUsernamesByIds(blockedIds) : new Map<string, string>()
+  let blockedBusinessNames = new Map<string, string>()
+  if (blockedIds.length && dbConfigured()) {
+    const { data: blockedBusinesses } = await getSupabase().from('business_profiles').select('user_id, business_name').in('user_id', blockedIds)
+    blockedBusinessNames = new Map((blockedBusinesses ?? []).map((b) => [b.user_id, b.business_name]))
+  }
+  const blockedUsers = blockedIds.map((id) => ({
+    id,
+    label: blockedBusinessNames.get(id) ?? (blockedUsernames.get(id) ? `@${blockedUsernames.get(id)}` : 'Unknown user'),
+  }))
 
   return (
     <div className="mx-auto max-w-lg px-6 py-16">
@@ -130,6 +145,25 @@ export default async function AccountPage({
           </form>
         )}
       </div>
+
+      {blockedUsers.length > 0 && (
+        <div className="mt-6 rounded-card border border-line bg-panel p-5">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted/70">Blocked</p>
+          <ul className="mt-3 space-y-2">
+            {blockedUsers.map((b) => (
+              <li key={b.id} className="flex items-center justify-between text-sm text-ink">
+                <span>{b.label}</span>
+                <form action={unblockUserAction}>
+                  <input type="hidden" name="userId" value={b.id} />
+                  <button type="submit" className="text-xs font-medium text-accent hover:underline">
+                    Unblock
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <form action={signOut} className="mt-6">
         <button

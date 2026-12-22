@@ -5,7 +5,11 @@ import { getCategoriesForIndustry } from '@/lib/categories'
 import { SITE_NAME } from '@/config/site'
 import PostRequestForm from '@/components/post-request/PostRequestForm'
 
-export const metadata: Metadata = { title: `Post a cleaning request: ${SITE_NAME}` }
+export const metadata: Metadata = {
+  title: `Post a cleaning request: ${SITE_NAME}`,
+  description: `Tell us what you need cleaned, free, in under a minute. No account required to start.`,
+  alternates: { canonical: '/post-request' },
+}
 export const dynamic = 'force-dynamic'
 
 export default async function PostRequestPage({

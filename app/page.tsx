@@ -28,7 +28,11 @@ import {
 } from '@/config/site'
 import HeroZipForm from '@/components/home/HeroZipForm'
 
-export const metadata: Metadata = { title: `${SITE_NAME} — Find trusted cleaning help near you` }
+export const metadata: Metadata = {
+  title: `${SITE_NAME} — Find trusted cleaning help near you`,
+  description: `Post what you need done free, or browse local cleaning businesses near you. ${SITE_NAME} connects homeowners with independent cleaning pros.`,
+  alternates: { canonical: '/' },
+}
 
 const CATEGORY_ICONS: Record<string, typeof Sparkles> = {
   standard: HomeIcon,

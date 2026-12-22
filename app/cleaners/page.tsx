@@ -7,7 +7,11 @@ import { listBusinessDirectory } from '@/lib/businesses'
 import { SITE_NAME, LAUNCH_MARKET_NAME } from '@/config/site'
 import DirectoryFilters from '@/components/directory/DirectoryFilters'
 
-export const metadata: Metadata = { title: `Find cleaning businesses: ${SITE_NAME}` }
+export const metadata: Metadata = {
+  title: `Find cleaning businesses: ${SITE_NAME}`,
+  description: `Browse independent house cleaning businesses near you, free, no signup required to look.`,
+  alternates: { canonical: '/cleaners' },
+}
 export const dynamic = 'force-dynamic'
 
 export default async function CleanersDirectoryPage({
