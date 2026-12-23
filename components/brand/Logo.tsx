@@ -3,8 +3,8 @@
 // (nav, footer, auth pages, admin) stays pixel-identical.
 
 const ICON_PATHS = {
-  roof: 'M13 60 Q4 60 10 49 L60 13 L110 49 Q116 60 107 60',
-  wall: { x: 33, y: 40, width: 54, height: 58, rx: 13 },
+  roof: 'M16 58 L60 20 L104 58',
+  wall: { x: 34, y: 48, width: 52, height: 58, rx: 12 },
   smile: 'M43 74 Q60 96 77 74',
 }
 

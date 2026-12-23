@@ -35,14 +35,14 @@ export default function OgImage() {
           >
             <svg width={62} height={62} viewBox="0 0 120 120">
               <path
-                d="M13 60 Q4 60 10 49 L60 13 L110 49 Q116 60 107 60"
+                d="M16 58 L60 20 L104 58"
                 stroke="#fff"
                 strokeWidth={9}
                 fill="none"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
-              <rect x={33} y={40} width={54} height={58} rx={13} stroke="#fff" strokeWidth={9} fill="none" />
+              <rect x={34} y={57} width={52} height={49} rx={12} stroke="#fff" strokeWidth={9} fill="none" />
               <path d="M43 74 Q60 96 77 74" stroke="#fff" strokeWidth={9} fill="none" strokeLinecap="round" />
             </svg>
           </div>
