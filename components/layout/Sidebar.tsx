@@ -16,7 +16,7 @@ import {
   ShieldCheck,
   LifeBuoy,
 } from 'lucide-react'
-import { SITE_NAME } from '@/config/site'
+import Logo from '@/components/brand/Logo'
 
 function NavLink({
   href,
@@ -73,8 +73,8 @@ function SidebarContent({
 
   return (
     <div className="flex h-full flex-col">
-      <Link href="/" onClick={onNavigate} className="flex items-center gap-2 px-4 py-5">
-        <span className="font-grotesk text-lg font-semibold text-ink">{SITE_NAME}</span>
+      <Link href="/" onClick={onNavigate} className="flex items-center px-4 py-5">
+        <Logo size={28} />
       </Link>
 
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-6">

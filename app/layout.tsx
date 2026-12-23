@@ -31,15 +31,23 @@ const inter = localFont({
   display: 'swap',
 })
 
+const DEFAULT_TITLE = `${SITE_NAME} | Find Local Cleaning Services`
+
 export const metadata: Metadata = {
-  title: `${SITE_NAME} — Find trusted cleaning help near you`,
+  title: { default: DEFAULT_TITLE, template: `%s · ${SITE_NAME}` },
   description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
   keywords: 'house cleaning, cleaning services, local cleaning businesses, book a cleaner, cleaning near me',
   openGraph: {
     siteName: SITE_NAME,
-    title: `${SITE_NAME} — Find trusted cleaning help near you`,
+    title: DEFAULT_TITLE,
     description: SITE_DESCRIPTION,
     type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: DEFAULT_TITLE,
+    description: SITE_DESCRIPTION,
   },
   metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || SITE_URL),
 }
@@ -60,6 +68,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${grotesk.variable} ${inter.variable}`}>
       <body className="bg-bg font-sans text-ink antialiased">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'Organization',
+              name: SITE_NAME,
+              url: SITE_URL,
+              logo: `${SITE_URL}/brand/icon-512.png`,
+              description: SITE_DESCRIPTION,
+            }),
+          }}
+        />
         <AppShell
           userEmail={user?.email ?? null}
           username={username}

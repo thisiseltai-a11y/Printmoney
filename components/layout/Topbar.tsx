@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Bell, Menu, User, PlusCircle, Briefcase } from 'lucide-react'
-import { SITE_NAME } from '@/config/site'
+import Logo from '@/components/brand/Logo'
 
 interface BellNotification {
   id: number
@@ -121,8 +121,8 @@ export default function Topbar({
         <Menu className="h-5 w-5" />
       </button>
 
-      <Link href="/" className="font-grotesk text-base font-semibold text-ink sm:hidden">
-        {SITE_NAME}
+      <Link href="/" className="sm:hidden">
+        <Logo size={24} />
       </Link>
 
       <div className="flex-1" />

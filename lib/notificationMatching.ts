@@ -11,7 +11,7 @@ import type { CleaningRequest } from './cleaningRequests'
 import { getCategoriesByIds } from './categories'
 import { createNotification, getNotificationPreferences } from './notifications'
 import { sendEmail } from './email'
-import { SITE_NAME } from '../config/site'
+import { SITE_NAME, SITE_URL } from '../config/site'
 
 const TRIAL_DAYS = 7
 
@@ -108,7 +108,7 @@ export async function matchRequestToBusinesses(request: CleaningRequest): Promis
     await sendEmail(
       email,
       `New ${category?.name ?? 'cleaning'} request near you`,
-      `A customer in ${request.zip} just posted a request for ${category?.name ?? 'cleaning'}.\n\nView it: ${process.env.NEXT_PUBLIC_SITE_URL ?? ''}/opportunities\n\n${SITE_NAME}`
+      `A customer in ${request.zip} just posted a request for ${category?.name ?? 'cleaning'}.\n\nView it: ${SITE_URL}/opportunities\n\n${SITE_NAME}`
     )
   }
 }

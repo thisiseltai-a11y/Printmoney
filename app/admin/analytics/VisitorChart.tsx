@@ -2,6 +2,7 @@
 
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { DailyPoint } from '@/lib/adminAnalytics'
+import { BRAND_COLORS } from '@/config/site'
 
 function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: { value: number; dataKey: string }[]; label?: string }) {
   if (!active || !payload?.length) return null
@@ -28,7 +29,7 @@ export default function VisitorChart({ points }: { points: DailyPoint[] }) {
           <XAxis dataKey="day" tick={{ fill: '#8891A5', fontSize: 11 }} axisLine={{ stroke: '#262C3D' }} tickLine={false} />
           <YAxis tick={{ fill: '#8891A5', fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
           <Tooltip content={<ChartTooltip />} cursor={{ stroke: '#262C3D' }} />
-          <Area type="monotone" dataKey="visitors" stroke="#3478F6" fill="#3478F6" fillOpacity={0.15} strokeWidth={2} />
+          <Area type="monotone" dataKey="visitors" stroke={BRAND_COLORS.primary} fill={BRAND_COLORS.primary} fillOpacity={0.15} strokeWidth={2} />
         </AreaChart>
       </ResponsiveContainer>
     </div>

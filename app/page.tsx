@@ -27,6 +27,7 @@ import {
   SITE_TAGLINE_ACCENT,
   SITE_SUBTAGLINE,
   LAUNCH_MARKET_NAME,
+  BRAND_TAGLINE_PRIMARY,
 } from '@/config/site'
 
 export const metadata: Metadata = {
@@ -224,6 +225,7 @@ export default async function HomePage() {
       <section className="border-t border-line bg-panel/60">
         <div className="mx-auto max-w-5xl px-6 py-12">
           <h2 className="font-grotesk text-xl font-semibold text-ink">How it works</h2>
+          <p className="mt-1 text-sm text-muted">{BRAND_TAGLINE_PRIMARY}</p>
           <div className="mt-6 grid gap-6 sm:grid-cols-3">
             {[
               { icon: ClipboardList, title: 'Post your request', body: 'Tell us what you need in under a minute — no account required to start.' },
@@ -245,10 +247,10 @@ export default async function HomePage() {
       {/* ── Business CTA ──────────────────────────────────────── */}
       <section className="mx-auto max-w-5xl px-6 py-14">
         <div className="rounded-card border border-line bg-ink px-6 py-10 text-center sm:px-12">
-          <h2 className="font-grotesk text-2xl font-semibold text-white">Grow your cleaning business.</h2>
+          <h2 className="font-grotesk text-2xl font-semibold text-white">Your next customer could be right around the corner.</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-white/70">
-            Discover local customer opportunities and start five new customer conversations every month for
-            free.
+            Join Naboroo for free, discover local cleaning opportunities, and connect with potential customers —
+            five conversations a month, no commission.
           </p>
           <Link
             href="/for-businesses"

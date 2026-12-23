@@ -1,10 +1,15 @@
 import Link from 'next/link'
-import { SITE_NAME } from '@/config/site'
+import { SITE_NAME, BRAND_TAGLINE_SECONDARY } from '@/config/site'
+import Logo from '@/components/brand/Logo'
 
 export default function Footer() {
   return (
     <footer className="border-t border-line">
       <div className="mx-auto max-w-6xl px-6 py-8 text-sm text-muted">
+        <div className="mb-6 flex items-center justify-between gap-4">
+          <Logo size={24} />
+          <span className="hidden text-xs text-muted sm:block">{BRAND_TAGLINE_SECONDARY}</span>
+        </div>
         <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
           <p>© {new Date().getFullYear()} {SITE_NAME}. All rights reserved.</p>
           <div className="flex gap-6">

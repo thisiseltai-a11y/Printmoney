@@ -10,19 +10,24 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // LocalHub brand palette — a light, neutral consumer-tech surface
-        // (Airbnb/Linear/Stripe-grade), not the football product's dark
-        // dashboard. `accent` is unchanged (#3478F6 already read as
-        // "modern blue" before this pivot).
-        bg: '#FFFFFF',
+        // Naboroo brand palette — a light, neutral consumer-tech surface
+        // (Airbnb/Linear/Stripe-grade) with green as the strategic accent.
+        // Keep backgrounds/panels neutral; reach for `accent`/`accentSoft`
+        // only for primary actions, selected states and brand elements —
+        // don't hardcode other green shades in components.
+        bg: '#FAFAF7',
         panel: '#F7F8FA',
         raised: '#FFFFFF',
-        line: '#E5E7EB',
-        ink: '#0F172A',
+        line: '#E2E8E5',
+        ink: '#172B24',
         muted: '#64748B',
-        accent: '#3478F6',
-        accentSoft: '#EEF3FE',
-        // Status palette — fixed meaning, never themed.
+        accent: '#167A52',
+        accentHover: '#126644',
+        accentDark: '#153B30',
+        accentSoft: '#E8F5ED',
+        // Status palette — fixed meaning, never themed. `good` intentionally
+        // stays a distinct green from `accent` so a status color never
+        // reads as a brand action.
         good: '#16A34A',
         critical: '#DC2626',
       },

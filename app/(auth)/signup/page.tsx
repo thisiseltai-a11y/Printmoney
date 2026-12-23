@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { signup } from '../actions'
 import { SITE_NAME } from '@/config/site'
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton'
+import Logo from '@/components/brand/Logo'
 
 export const metadata: Metadata = { title: `Sign up: ${SITE_NAME}` }
 
@@ -17,6 +18,9 @@ export default function SignupPage({
     const confirmLoginHref = confirmCarry.toString() ? `/login?${confirmCarry.toString()}` : '/login'
     return (
       <div className="mx-auto flex max-w-sm flex-col px-6 py-16 text-center">
+        <Link href="/" className="mx-auto mb-8">
+          <Logo size={28} />
+        </Link>
         <h1 className="font-grotesk text-2xl font-semibold text-ink">Check your email</h1>
         <p className="mt-3 text-sm text-muted">We sent you a confirmation link. Click it, then come back and sign in.</p>
         <Link href={confirmLoginHref} className="mt-6 text-sm font-medium text-accent hover:underline">
@@ -32,6 +36,9 @@ export default function SignupPage({
 
   return (
     <div className="mx-auto flex max-w-sm flex-col px-6 py-16">
+      <Link href="/" className="mb-8">
+        <Logo size={28} />
+      </Link>
       <h1 className="font-grotesk text-2xl font-semibold text-ink">Create your free account</h1>
       <p className="mt-1 text-sm text-muted">
         Post requests and message local businesses directly.{' '}

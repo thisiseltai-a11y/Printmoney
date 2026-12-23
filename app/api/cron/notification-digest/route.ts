@@ -4,7 +4,7 @@ import { getNotificationPreferences } from '@/lib/notifications'
 import { getBusinessProfileByUserId } from '@/lib/businesses'
 import { isInstantEligible } from '@/lib/notificationMatching'
 import { sendEmail } from '@/lib/email'
-import { SITE_NAME } from '@/config/site'
+import { SITE_NAME, SITE_URL } from '@/config/site'
 
 export const dynamic = 'force-dynamic'
 
@@ -58,7 +58,7 @@ export async function GET(request: NextRequest) {
     await sendEmail(
       email,
       `${count} new opportunit${count === 1 ? 'y' : 'ies'} waiting for you`,
-      `You have ${count} new customer request${count === 1 ? '' : 's'} matching your services.\n\nView them: ${process.env.NEXT_PUBLIC_SITE_URL ?? ''}/opportunities\n\n${SITE_NAME}`
+      `You have ${count} new customer request${count === 1 ? '' : 's'} matching your services.\n\nView them: ${SITE_URL}/opportunities\n\n${SITE_NAME}`
     )
     sent++
   }
